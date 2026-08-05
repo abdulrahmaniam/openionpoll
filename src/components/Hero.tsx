@@ -19,7 +19,7 @@ const slides = [
   {
     id: 2,
     title: "Create a Poll",
-    description: "Build forms from scratch or use our AI to generate questions instantly. Customize logic, collect emails, and share your unique link in seconds.",
+    description: "Build forms from scratch or use our AI to generate questions instantly. Customize logic, collect emails, and share your unique link in seconds. Start Now!",
     icon: Sparkles,
     color: "from-orange-400 to-orange-600"
   }
