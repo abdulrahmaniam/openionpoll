@@ -1,8 +1,21 @@
 import './globals.css';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import ShutterLoader from '@/components/ShutterLoader';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-sans',
+  display: 'swap',
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-mono',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'OpenionPoll | AI-Enhanced Forms & Surveys',
@@ -17,7 +30,10 @@ export const metadata: Metadata = {
     locale: 'en_US',
     type: 'website',
   },
-  themeColor: '#0891B2', // Your brand primary color
+};
+
+export const viewport: Viewport = {
+  themeColor: '#66FCF1',
 };
 
 export default function RootLayout({
@@ -27,7 +43,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="min-h-screen">
+      <body className={`min-h-screen ${inter.variable} ${jetbrainsMono.variable}`}>
         <ThemeProvider>
           <AuthProvider>
             <ShutterLoader>

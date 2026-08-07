@@ -1,8 +1,14 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  /* Motion tokens — the single source of truth for easing & duration */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --duration-press: 160ms;
+  --duration-ui: 250ms;
+}
 
 @layer base {
   body {
@@ -10,34 +16,93 @@
   }
 
   html {
-    @apply bg-[#F8FAFC] text-[#0F172A];
-    /* Subtle light mode gradient */
-    background-image: radial-gradient(circle at 50% 0%, #FFFFFF 0%, #F1F5F9 100%);
+    @apply bg-surface-light-bg text-surface-light-text;
+    color-scheme: light;
   }
-  
+
   html.dark {
-    @apply bg-[#0B0C10] text-[#FFFFFF];
-    /* Subtle dark mode gradient */
+    @apply bg-surface-dark-bg text-surface-dark-text;
+    color-scheme: dark;
+  }
+
+  /* Animated light/dark theme crossfade */
+  body::before,
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    transition: opacity var(--duration-ui) var(--ease-in-out);
+  }
+
+  body::before {
+    background-image: radial-gradient(circle at 50% 0%, #FFFFFF 0%, #F1F5F9 100%);
+    opacity: 1;
+  }
+
+  body::after {
     background-image: radial-gradient(circle at 50% -20%, #1F2833 0%, #0B0C10 60%);
+    opacity: 0;
+  }
+
+  html.dark body::after {
+    opacity: 1;
+  }
+
+  html.dark body::before {
+    opacity: 0;
   }
 }
 
-/* Custom utility classes for your specific text colors */
 @layer utilities {
   .text-muted-light {
-    color: #475569; /* Slate 600 - High contrast for light mode */
+    color: #475569;
   }
   .text-muted-dark {
-    color: #94A3B8; /* Slate 400 - Good contrast for dark mode */
+    color: #94A3B8;
   }
-}
 
-@layer utilities {
   .scrollbar-none::-webkit-scrollbar {
     display: none;
   }
   .scrollbar-none {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+
+  /* Press feedback: snappy scale on :active, gentle lift on hover-capable
+     devices only, and fully disabled under reduced motion. Composes with
+     Tailwind's transition-opacity / transition-colors utilities (this rule
+     ships later in the utilities layer and wins the cascade). */
+  .animate-press {
+    transition:
+      transform var(--duration-press) var(--ease-out),
+      opacity var(--duration-ui) var(--ease-out),
+      background-color var(--duration-ui) var(--ease-out),
+      color var(--duration-ui) var(--ease-out);
+  }
+  .animate-press:active {
+    transform: scale(0.97);
+  }
+  .animate-press:focus-visible {
+    outline: 2px solid #66FCF1;
+    outline-offset: 2px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .animate-press:hover {
+    transform: scale(1.02);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-press {
+    transition: none;
+  }
+  .animate-press:hover,
+  .animate-press:active {
+    transform: none;
   }
 }

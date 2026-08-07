@@ -2,17 +2,16 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { supabase } from '@/lib/supabase';
-import { Settings, Sun, Moon, LogIn, LogOut, Home, LayoutDashboard, ClipboardList } from 'lucide-react';
+import { Settings, Sun, Moon, LogIn, LogOut, Home, LayoutDashboard } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { EASE_OUT, DURATION_POPOVER } from '@/lib/motion';
 
 export default function Navbar() {
   const { user, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const router = useRouter();
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [showAuthToast, setShowAuthToast] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -23,8 +22,8 @@ export default function Navbar() {
         setIsSettingsOpen(false);
       }
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const handleGoogleLogin = async () => {
@@ -40,76 +39,78 @@ export default function Navbar() {
     if (!user) {
       e.preventDefault();
       setShowAuthToast(true);
-      setTimeout(() => setShowAuthToast(false), 3000);
-      return;
+      window.setTimeout(() => setShowAuthToast(false), 3000);
     }
+  };
+
+  const dropdownTransition = {
+    duration: DURATION_POPOVER,
+    ease: EASE_OUT,
   };
 
   return (
     <>
-      {/* Premium Navbar */}
       <motion.nav
-        initial={{ y: -50, opacity: 0 }}
+        initial={{ y: -40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: 0.8 }}
+        transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.15 }}
         className="fixed top-6 left-0 right-0 z-40 flex justify-center px-4"
       >
         <div className="flex items-center gap-1 rounded-full bg-slate-900/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/10 px-2 py-1.5 shadow-2xl">
-          
-          {/* Left: Brand Logo */}
           <div className="flex items-center px-3 py-1.5">
             <div className="h-6 w-6 rounded-full bg-gradient-to-br from-cyan-400 to-cyan-600 flex items-center justify-center text-white font-bold text-xs shadow-lg">
               O
             </div>
           </div>
 
-          {/* Divider */}
           <div className="h-6 w-px bg-white/10" />
 
-          {/* Center: Navigation Links */}
           <div className="flex items-center">
-            <Link 
+            <Link
               href="/"
-              className="flex items-center gap-2 px-4 py-1.5 text-sm font-medium text-white/90 hover:text-white hover:bg-white/5 rounded-full transition-all select-none"
+              className="flex items-center gap-2 px-4 py-1.5 text-sm font-medium text-white/90 hover:text-white hover:bg-white/5 rounded-full transition-colors select-none"
             >
               <Home className="h-4 w-4" />
               <span className="hidden sm:inline">Home</span>
             </Link>
-            
-            <Link 
+
+            <Link
               href="/dashboard"
               onClick={handleDashboardClick}
-              className="flex items-center gap-2 px-4 py-1.5 text-sm font-medium text-white/70 hover:text-white hover:bg-white/5 rounded-full transition-all select-none"
+              className="flex items-center gap-2 px-4 py-1.5 text-sm font-medium text-white/70 hover:text-white hover:bg-white/5 rounded-full transition-colors select-none"
             >
               <LayoutDashboard className="h-4 w-4" />
               <span className="hidden sm:inline">Dashboard</span>
             </Link>
           </div>
 
-          {/* Right: Settings Icon */}
           <div className="relative">
             <button
               onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-              className="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-all"
+              aria-haspopup="menu"
+              aria-expanded={isSettingsOpen}
+              aria-label="Settings"
+              className="p-2 text-white/70 hover:text-white hover:bg-white/10 rounded-full transition-colors"
             >
               <Settings className="h-5 w-5" />
             </button>
 
-            {/* Settings Dropdown */}
             <AnimatePresence>
               {isSettingsOpen && (
                 <motion.div
                   ref={dropdownRef}
-                  initial={{ opacity: 0, scale: 0.95, y: -10 }}
+                  role="menu"
+                  initial={{ opacity: 0, scale: 0.95, y: -8 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                  transition={{ duration: 0.2 }}
+                  exit={{ opacity: 0, scale: 0.95, y: -8 }}
+                  transition={dropdownTransition}
+                  style={{ transformOrigin: 'top right' }}
                   className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-white/10 bg-slate-900/95 backdrop-blur-xl shadow-2xl"
                 >
                   <div className="p-2">
-                    {/* Theme Toggle */}
                     <button
                       onClick={toggleTheme}
+                      suppressHydrationWarning
                       className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm text-white/90 hover:bg-white/5 transition-colors"
                     >
                       <span className="flex items-center gap-2.5">
@@ -118,7 +119,6 @@ export default function Navbar() {
                       </span>
                     </button>
 
-                    {/* Dynamic Auth Control */}
                     {user ? (
                       <button
                         onClick={signOut}
@@ -142,17 +142,18 @@ export default function Navbar() {
         </div>
       </motion.nav>
 
-      {/* Auth Toast Notification */}
       <AnimatePresence>
         {showAuthToast && (
           <motion.div
-            initial={{ opacity: 0, y: 50 }}
+            initial={{ opacity: 0, y: 40 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 50 }}
+            exit={{ opacity: 0, y: 40 }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
+            role="status"
             className="fixed bottom-8 left-1/2 z-50 -translate-x-1/2"
           >
             <div className="flex items-center gap-3 rounded-full bg-slate-900/90 backdrop-blur-xl border border-white/10 px-6 py-3 shadow-2xl">
-              <div className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" />
+              <div className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse motion-reduce:animate-none" />
               <p className="text-sm font-medium text-white">
                 Please sign in to access your dashboard
               </p>
