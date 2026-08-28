@@ -1,5 +1,5 @@
 -- ============================================================
--- OpenionPoll — Initial schema, Row Level Security, and integrity
+-- opinionPoll — Initial schema, Row Level Security, and integrity
 -- Apply via: supabase db push   (or paste into the SQL editor)
 -- Idempotent: safe to run against an existing database.
 -- ============================================================

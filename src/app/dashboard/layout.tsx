@@ -29,7 +29,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <div className="h-8 w-8 rounded-lg bg-brand-primary flex items-center justify-center text-surface-dark-text font-bold">
                 O
               </div>
-              <span className="text-lg font-bold text-surface-light-text dark:text-surface-dark-text">OpenionPoll</span>
+              <span className="text-lg font-bold text-surface-light-text dark:text-surface-dark-text">opinionPoll</span>
             </div>
           </Link>
 

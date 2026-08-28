@@ -12,7 +12,7 @@ import { EASE_OUT } from '@/lib/motion';
 const slides = [
   {
     id: 1,
-    title: 'OpenionPoll',
+    title: 'opinionPoll',
     description: 'The platform for creating polls, surveys, and interviews. Collect structured responses and gain deep insights effortlessly.',
     icon: FileText,
     color: 'from-cyan-400 to-cyan-600',

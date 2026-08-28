@@ -18,15 +18,15 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'OpenionPoll | AI-Enhanced Forms & Surveys',
+  title: 'opinionPoll | AI-Enhanced Forms & Surveys',
   description: 'The secure, AI-enhanced platform for creating polls, surveys, and interviews. Collect structured responses and gain deep insights effortlessly.',
-  keywords: ['forms', 'surveys', 'polls', 'AI', 'OpenionPoll', 'data collection'],
-  authors: [{ name: 'OpenionPoll' }],
+  keywords: ['forms', 'surveys', 'polls', 'AI', 'opinionPoll', 'data collection'],
+  authors: [{ name: 'opinionPoll' }],
   openGraph: {
-    title: 'OpenionPoll | AI-Enhanced Forms & Surveys',
-    description: 'Create secure polls and surveys with AI-powered insights.',
-    url: 'https://app.openionpoll.com',
-    siteName: 'OpenionPoll',
+    title: 'opinionPoll | AI-Enhanced Forms & Surveys',
+    description: 'Create polls',
+    url: 'https://app.opinionpoll.com',
+    siteName: 'opinionPoll',
     locale: 'en_US',
     type: 'website',
   },
