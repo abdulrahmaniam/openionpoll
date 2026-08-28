@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import type { Form } from '@/types/form';
 import { validateAnswers } from '@/lib/validation';
-import { supabaseAdmin, supabasePublic } from '@/lib/supabase-admin';
+import { getSupabaseAdmin, supabasePublic } from '@/lib/supabase-admin';
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
   }
 
   if (typedForm.limit_one_response) {
+    const supabaseAdmin = getSupabaseAdmin();
     let existing;
     if (respondent_email) {
       const { data } = await supabaseAdmin
@@ -83,7 +84,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const { error: insertError } = await supabaseAdmin.from('responses').insert({
+  const { error: insertError } = await getSupabaseAdmin().from('responses').insert({
     form_id,
     respondent_email,
     answers: result.answers,
