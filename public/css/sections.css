@@ -27,10 +27,23 @@
   position: sticky;
   top: 0;
   z-index: var(--z-nav);
-  background: var(--bg-page);
-  border-bottom: 1px solid var(--border-default);
-  transition: background-color var(--duration-ui) var(--ease-out),
-              border-color var(--duration-ui) var(--ease-out);
+  background: color-mix(in srgb, var(--bg-page) 80%, transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent 4%, var(--accent) 50%, transparent 96%) 1;
+  transition: background-color var(--duration-ui) var(--ease-out);
+}
+
+.navbar::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent), transparent);
+  pointer-events: none;
 }
 
 .navbar-inner {
@@ -39,11 +52,12 @@
   justify-content: space-between;
   max-width: var(--max-width-wide);
   margin: 0 auto;
-  height: 56px;
+  height: 64px;
   padding: 0 var(--gutter);
 }
 
 .navbar-logo {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -55,17 +69,32 @@
 }
 
 .navbar-logo img {
-  height: 26px;
+  height: 30px;
   width: auto;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 55%, transparent));
+}
+
+.navbar-badge {
+  font-family: var(--font-body);
+  font-size: 0.5625rem;
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--ls-wider);
+  text-transform: uppercase;
+  color: var(--on-accent);
+  background: linear-gradient(135deg, var(--accent), var(--cyan));
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .navbar-links {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 0.125rem;
 }
 
-.navbar-links a {
+.navbar-links .nav-link {
+  position: relative;
   padding: 0.5rem 0.875rem;
   font-size: var(--fs-small);
   font-weight: var(--fw-medium);
@@ -75,12 +104,32 @@
   transition: color var(--duration-press) var(--ease-out);
 }
 
-.navbar-links a:hover {
+.navbar-links .nav-link span {
+  position: relative;
+}
+
+.navbar-links .nav-link span::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--cyan));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--duration-ui) var(--ease-out);
+}
+
+.navbar-links .nav-link:hover,
+.navbar-links .nav-link[aria-current="page"] {
   color: var(--text-primary);
 }
 
-.navbar-links a[aria-current="page"] {
-  color: var(--text-primary);
+.navbar-links .nav-link:hover span::after,
+.navbar-links .nav-link[aria-current="page"] span::after {
+  transform: scaleX(1);
 }
 
 .navbar-actions {
@@ -89,24 +138,195 @@
   gap: var(--space-sm);
 }
 
-.theme-toggle {
+.navbar-actions .nav-cta {
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--cyan)));
+  color: var(--on-accent);
+  border: 0;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent);
+  transition: transform var(--duration-press) var(--ease-out),
+              box-shadow var(--duration-press) var(--ease-out);
+}
+
+.navbar-actions .nav-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* ---- Settings / Account (signed in) ---- */
+.nav-account { display: none; }
+.nav-account:not([hidden]) { display: inline-flex; }
+
+.nav-settings {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  color: var(--text-tertiary);
-  transition: color var(--duration-press) var(--ease-out),
-              background-color var(--duration-press) var(--ease-out);
-}
-
-.theme-toggle:hover {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
   color: var(--text-primary);
-  background: var(--bg-inset);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid var(--border-default);
+  transition: color var(--duration-press) var(--ease-out),
+              background-color var(--duration-press) var(--ease-out),
+              border-color var(--duration-press) var(--ease-out);
 }
 
-.theme-toggle svg { width: 18px; height: 18px; }
+.nav-settings:hover,
+.nav-settings[aria-expanded="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.nav-settings svg { width: 19px; height: 19px; }
+
+.account-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.account-dropdown {
+  position: absolute;
+  top: calc(100% + var(--space-sm));
+  right: 0;
+  min-width: 224px;
+  padding: var(--space-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  z-index: var(--z-dropdown);
+}
+
+.account-dropdown[hidden] { display: none; }
+
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md) var(--space-md);
+  margin-bottom: var(--space-sm);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.account-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, var(--accent), var(--cyan));
+  color: var(--on-accent);
+  font-size: var(--fs-body);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.account-meta { min-width: 0; }
+
+.account-meta .account-name {
+  display: block;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-meta .account-email {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-micro);
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  border: 0;
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.account-row:hover { background: var(--bg-inset); }
+
+.account-row svg {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+  flex: 0 0 auto;
+}
+
+.account-row--danger { color: var(--danger); }
+.account-row--danger svg { color: var(--danger); }
+
+.account-theme-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  border: 0;
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  color: var(--text-primary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color var(--duration-press) var(--ease-out);
+}
+
+.account-theme-row:hover { background: var(--bg-inset); }
+
+.account-theme-toggle {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+  transition: background-color var(--duration-ui) var(--ease-out);
+}
+
+.account-theme-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--duration-ui) var(--ease-out);
+}
+
+[data-theme="dark"] .account-theme-toggle,
+html[data-theme="dark"] .account-theme-toggle {
+  background: var(--accent);
+}
+
+[data-theme="dark"] .account-theme-toggle::after,
+html[data-theme="dark"] .account-theme-toggle::after {
+  transform: translateX(14px);
+}
 
 /* ---- Divider between nav actions ---- */
 .navbar-divider {
