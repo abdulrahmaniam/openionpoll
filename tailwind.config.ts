@@ -11,24 +11,24 @@ const config: Config = {
     extend: {
       colors: {
         brand: {
-          primary: '#66FCF1',   // Neon Cyan (Primary buttons, highlights)
-          secondary: '#45A29E', // Deep Teal (Accents, borders, active states)
-          accent: '#C5C6C7',    // Light Gray (Alerts, muted elements)
+          primary: '#3FAF78',   // Signature green (matches static site CTA)
+          secondary: '#2F9364', // Deep green (hover / accent text)
+          accent: '#52C18D',    // Intelligence green
         },
         surface: {
           light: {
-            bg: '#E8EEF2',      // Unique "Arctic Ice" (Not plain white)
-            card: '#FFFFFF',    // Pure white for elevated surfaces
-            text: '#0B0C10',    // Near-black for maximum contrast
-            muted: '#45A29E',   // Teal for secondary text
-            border: '#C5C6C7'   // Soft gray borders
+            bg: '#F4F8F4',      // Static site light page
+            card: '#FFFFFF',    // Pure white cards
+            text: '#102017',    // Static light text-primary
+            muted: '#536157',   // Static light text-secondary
+            border: '#D4E1D7'   // Static light border-default
           },
           dark: {
-            bg: '#0B0C10',      // Deep void (Matches your image)
-            card: '#1F2833',    // Dark slate (Matches your image)
-            text: '#FFFFFF',    // Clean white for readability
-            muted: '#C5C6C7',   // Light gray (Matches your image)
-            border: '#45A29E'   // Teal borders (Matches your image)
+            bg: '#0B1510',      // Static site dark page
+            card: '#111D16',    // Static site dark surface/card
+            text: '#E4F3E4',    // Static dark text-primary
+            muted: '#9BAA9E',   // Static dark text-secondary
+            border: '#264735'   // Static dark border-default
           }
         }
       },

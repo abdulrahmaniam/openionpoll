@@ -56,9 +56,9 @@ export default function Navbar() {
         transition={{ duration: 0.5, ease: EASE_OUT, delay: 0.15 }}
         className="fixed top-6 left-0 right-0 z-40 flex justify-center px-4"
       >
-        <div className="flex items-center gap-1 rounded-full bg-slate-900/60 dark:bg-slate-900/60 backdrop-blur-xl border border-white/10 px-2 py-1.5 shadow-2xl">
+        <div className="flex items-center gap-1 rounded-full bg-[#15251B]/60 dark:bg-[#15251B]/60 backdrop-blur-xl border border-white/10 px-2 py-1.5 shadow-2xl">
           <div className="flex items-center px-3 py-1.5">
-            <div className="h-6 w-6 rounded-full bg-gradient-to-br from-cyan-400 to-cyan-600 flex items-center justify-center text-white font-bold text-xs shadow-lg">
+            <div className="h-6 w-6 rounded-full bg-gradient-to-br from-[#3FAF78] to-[#2F9364] flex items-center justify-center text-white font-bold text-xs shadow-lg">
               O
             </div>
           </div>
@@ -105,7 +105,7 @@ export default function Navbar() {
                   exit={{ opacity: 0, scale: 0.95, y: -8 }}
                   transition={dropdownTransition}
                   style={{ transformOrigin: 'top right' }}
-                  className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-white/10 bg-slate-900/95 backdrop-blur-xl shadow-2xl"
+                  className="absolute right-0 mt-2 w-56 overflow-hidden rounded-2xl border border-white/10 bg-[#15251B]/95 backdrop-blur-xl shadow-2xl"
                 >
                   <div className="p-2">
                     <button
@@ -129,7 +129,7 @@ export default function Navbar() {
                     ) : (
                       <button
                         onClick={handleGoogleLogin}
-                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-cyan-400 hover:bg-cyan-500/10 transition-colors"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm text-[#52C18D] hover:bg-[#52C18D]/10 transition-colors"
                       >
                         <LogIn className="h-4 w-4" /> Sign In with Google
                       </button>
@@ -152,14 +152,14 @@ export default function Navbar() {
             role="status"
             className="fixed bottom-8 left-1/2 z-50 -translate-x-1/2"
           >
-            <div className="flex items-center gap-3 rounded-full bg-slate-900/90 backdrop-blur-xl border border-white/10 px-6 py-3 shadow-2xl">
-              <div className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse motion-reduce:animate-none" />
+            <div className="flex items-center gap-3 rounded-full bg-[#15251B]/90 backdrop-blur-xl border border-white/10 px-6 py-3 shadow-2xl">
+              <div className="h-2 w-2 rounded-full bg-[#3FAF78] animate-pulse motion-reduce:animate-none" />
               <p className="text-sm font-medium text-white">
                 Please sign in to access your dashboard
               </p>
               <button
                 onClick={handleGoogleLogin}
-                className="ml-2 text-sm font-semibold text-cyan-400 hover:text-cyan-300"
+                className="ml-2 text-sm font-semibold text-[#52C18D] hover:text-[#3FAF78]"
               >
                 Sign In
               </button>

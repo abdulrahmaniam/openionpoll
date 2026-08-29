@@ -15,14 +15,14 @@ const slides = [
     title: 'opinionPoll',
     description: 'The platform for creating polls, surveys, and interviews. Collect structured responses and gain deep insights effortlessly.',
     icon: FileText,
-    color: 'from-cyan-400 to-cyan-600',
+    color: 'from-[#3FAF78] to-[#2F9364]',
   },
   {
     id: 2,
     title: 'Create a Poll',
     description: 'Build forms from scratch or use our AI to generate questions instantly. Customize logic, collect emails, and share your unique link in seconds. Start Now!',
     icon: Sparkles,
-    color: 'from-orange-400 to-orange-600',
+    color: 'from-[#52C18D] to-[#3FAF78]',
   },
 ];
 

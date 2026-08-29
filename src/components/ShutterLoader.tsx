@@ -21,7 +21,7 @@ export default function ShutterLoader({ children }: { children: React.ReactNode 
                 : { y: '-100%' }
             }
             transition={{ duration: prefersReducedMotion ? 0.2 : 0.3, ease: EASE_OUT }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1510]"
           >
             <div
               role="status"
