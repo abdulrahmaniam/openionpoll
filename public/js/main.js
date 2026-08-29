@@ -16,6 +16,8 @@
 
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
+    // Keep the `dark` class in sync for the dashboard (Tailwind uses .dark).
+    document.documentElement.classList.toggle('dark', theme === 'dark');
     localStorage.setItem(THEME_KEY, theme);
     updateThemeIcon(theme);
   }

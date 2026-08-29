@@ -2,9 +2,8 @@
    nav-auth.js — Auth-aware navbar for marketing site
    Loads the active Supabase session, then:
      - Logged in:  "Sign In"  -> profile menu (email, theme, sign out)
-                   "Get Started" / "Open App" -> "Dashboard"
-     - Logged out: leaves buttons untouched (they point to /dashboard,
-                   which shows a sign-in screen)
+                   "Get Started" / "Open App" -> "Dashboard" (href /dashboard)
+     - Logged out: leaves buttons as static HTML (they point to /login)
    ============================================ */
 
 (function () {
@@ -23,10 +22,6 @@
     s.onload = function () { cb(window.supabase); };
     s.onerror = function () { cb(null); };
     document.head.appendChild(s);
-  }
-
-  function setDashboardLabel(link) {
-    if (link) link.textContent = 'Dashboard';
   }
 
   function initThemeLabel() {
@@ -50,6 +45,7 @@
             '<span class="hint">Signed in</span>' +
           '</div>' +
           '<button type="button" class="profile-row" data-action="theme" role="menuitem"></button>' +
+          '<a href="/dashboard" class="profile-row" role="menuitem">Dashboard</a>' +
           '<button type="button" class="profile-row profile-row--danger" data-action="signout" role="menuitem">Sign Out</button>' +
         '</div>' +
       '</div>';
@@ -94,6 +90,7 @@
       var current = document.documentElement.getAttribute('data-theme');
       var next = current === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
+      document.documentElement.classList.toggle('dark', next === 'dark');
       themeRow.textContent = initThemeLabel();
       if (window.localStorage) localStorage.setItem('opinionpoll-theme', next);
     });
@@ -108,25 +105,24 @@
     });
   }
 
-  function buildMobileProfile(user) {
-    document.querySelectorAll('.mobile-menu a[href="/dashboard"]').forEach(function (a) {
-      if (a.classList.contains('btn-primary')) a.textContent = 'Dashboard';
-    });
-    var mobileContact = document.querySelector('.mobile-menu a[href="contact.html"]');
-    if (mobileContact) mobileContact.textContent = user.email || 'Signed in';
+  function upgradeToDashboard(link) {
+    if (!link || link.tagName !== 'A') return;
+    link.textContent = 'Dashboard';
+    link.setAttribute('href', '/dashboard');
   }
 
   function apply(user) {
     if (!(user && user.id)) return;
 
-    setDashboardLabel(document.querySelector('.navbar-actions .btn-primary'));
-    setDashboardLabel(document.querySelector('.footer-col a[href="/dashboard"]'));
-    document.querySelectorAll('.mobile-menu a[href="/dashboard"]').forEach(function (a) {
-      if (a.classList.contains('btn-primary')) setDashboardLabel(a);
+    // All "Get Started" / "Open App" CTAs become Dashboard links
+    upgradeToDashboard(document.querySelector('.navbar-actions .btn-primary'));
+    upgradeToDashboard(document.querySelector('.mobile-menu .btn-primary'));
+    upgradeToDashboard(document.querySelector('.hero-actions .btn-ink'));
+    document.querySelectorAll('.footer-col a[href="/login"]').forEach(function (a) {
+      upgradeToDashboard(a);
     });
 
     buildProfileMenu(user);
-    buildMobileProfile(user);
   }
 
   document.addEventListener('DOMContentLoaded', function () {
