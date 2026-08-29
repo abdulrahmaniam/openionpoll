@@ -1,9 +1,11 @@
 /* ============================================
-   nav-auth.js — Auth-aware navbar for marketing site
+   nav-auth.js - Auth-aware navbar for marketing site
    Loads the active Supabase session, then:
-     - Logged in:  "Sign In"  -> profile menu (email, theme, sign out)
-                   "Get Started" / "Open App" -> "Dashboard" (href /dashboard)
-     - Logged out: leaves buttons as static HTML (they point to /login)
+     - Logged in:  hides "Sign In" + "Get Started", shows a single
+                   settings icon. Clicking it opens an account menu
+                   with: Profile, Dashboard, Theme (dark mode) and Sign Out.
+                   The theme toggle lives ONLY here.
+     - Logged out: leaves the static CTAs as-is (they point to /login).
    ============================================ */
 
 (function () {
@@ -11,6 +13,7 @@
 
   var SUPABASE_URL = 'https://cgjzhgwobvjkgzlktjvo.supabase.co';
   var SUPABASE_ANON_KEY = 'sb_publishable_rGkxPet2FY6RkLlO6_yAxw_7_Bd7tIT';
+  var THEME_KEY = 'opinionpoll-theme';
 
   function loadSupabase(cb) {
     if (window.supabase && window.supabase.createClient) {
@@ -24,56 +27,106 @@
     document.head.appendChild(s);
   }
 
-  function initThemeLabel() {
-    var theme = document.documentElement.getAttribute('data-theme');
-    return theme === 'dark' ? 'Light Mode' : 'Dark Mode';
+  function getTheme() {
+    return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
   }
 
-  function buildProfileMenu(user) {
-    var signIn = document.querySelector('.navbar-actions .btn-ghost');
-    if (!signIn || signIn.tagName !== 'A') return;
+  function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    var sw = document.querySelector('.account-theme-toggle');
+    if (sw) {
+      sw.setAttribute('aria-checked', theme === 'dark' ? 'true' : 'false');
+      var label = sw.closest('.account-theme-row').querySelector('.account-theme-label');
+      if (label) label.textContent = theme === 'dark' ? 'Light Mode' : 'Dark Mode';
+    }
+  }
 
-    signIn.outerHTML =
-      '<div class="profile-menu">' +
-        '<button type="button" class="btn btn-ghost btn-sm profile-trigger" aria-haspopup="menu" aria-expanded="false">' +
-          '<span class="profile-avatar" aria-hidden="true"></span>' +
-          '<span class="profile-email"></span>' +
+  function accountRowIcon(svg) {
+    return svg;
+  }
+
+  function buildAccountMenu(user) {
+    var holder = document.querySelector('.nav-account');
+    if (!holder) return;
+
+    var name = user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)
+      || user.name
+      || user.email
+      || 'Account';
+    var email = user.email || '';
+    var initial = String(name).charAt(0) || 'A';
+
+    var gearIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+
+    holder.innerHTML =
+      '<div class="account-menu">' +
+        '<button type="button" class="nav-settings" aria-label="Account settings" aria-haspopup="true" aria-expanded="false">' +
+          gearIcon +
         '</button>' +
-        '<div class="profile-dropdown" role="menu" hidden>' +
-          '<div class="profile-head">' +
-            '<span class="email"></span>' +
-            '<span class="hint">Signed in</span>' +
+        '<div class="account-dropdown" role="menu" hidden>' +
+          '<div class="account-head">' +
+            '<span class="account-avatar" aria-hidden="true">' + initial + '</span>' +
+            '<div class="account-meta">' +
+              '<span class="account-name"></span>' +
+              '<span class="account-email"></span>' +
+            '</div>' +
           '</div>' +
-          '<button type="button" class="profile-row" data-action="theme" role="menuitem"></button>' +
-          '<a href="/dashboard" class="profile-row" role="menuitem">Dashboard</a>' +
-          '<button type="button" class="profile-row profile-row--danger" data-action="signout" role="menuitem">Sign Out</button>' +
+          '<a href="/profile" class="account-row" role="menuitem">' +
+            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' +
+            'Profile' +
+          '</a>' +
+          '<a href="/dashboard" class="account-row" role="menuitem">' +
+            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>' +
+            'Dashboard' +
+          '</a>' +
+          '<button type="button" class="account-theme-row" role="menuitem" aria-label="Toggle dark mode">' +
+            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>' +
+            '<span class="account-theme-label"></span>' +
+            '<span class="account-theme-toggle" role="switch" aria-checked="false"></span>' +
+          '</button>' +
+          '<button type="button" class="account-row account-row--danger" data-action="signout" role="menuitem">' +
+            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>' +
+            'Sign Out' +
+          '</button>' +
         '</div>' +
       '</div>';
 
-    var menu = document.querySelector('.profile-menu');
-    if (!menu) return;
+    var menu = holder.querySelector('.account-menu');
+    var trigger = holder.querySelector('.nav-settings');
+    var dropdown = holder.querySelector('.account-dropdown');
+    var nameEl = holder.querySelector('.account-name');
+    var emailEl = holder.querySelector('.account-email');
+    var themeRow = holder.querySelector('.account-theme-row');
+    var themeToggle = holder.querySelector('.account-theme-toggle');
+    var themeLabel = holder.querySelector('.account-theme-label');
 
-    var trigger = menu.querySelector('.profile-trigger');
-    var dropdown = menu.querySelector('.profile-dropdown');
-    var avatar = menu.querySelector('.profile-avatar');
-    var emailShort = menu.querySelector('.profile-email');
-    var emailFull = menu.querySelector('.profile-head .email');
-    var themeRow = menu.querySelector('[data-action="theme"]');
-
-    var label = user.email || 'Account';
-    avatar.textContent = label.charAt(0);
-    emailShort.textContent = label;
-    emailFull.textContent = label;
-    themeRow.textContent = initThemeLabel();
+    nameEl.textContent = name;
+    emailEl.textContent = email;
+    themeLabel.textContent = getTheme() === 'dark' ? 'Light Mode' : 'Dark Mode';
+    themeToggle.setAttribute('aria-checked', getTheme() === 'dark' ? 'true' : 'false');
 
     function toggleDropdown(open) {
       if (open) {
         dropdown.removeAttribute('hidden');
         trigger.setAttribute('aria-expanded', 'true');
+        document.addEventListener('click', onClickOutside);
+        document.addEventListener('keydown', onEscape);
       } else {
         dropdown.setAttribute('hidden', '');
         trigger.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('click', onClickOutside);
+        document.removeEventListener('keydown', onEscape);
       }
+    }
+
+    function onClickOutside(e) {
+      if (!menu.contains(e.target)) toggleDropdown(false);
+    }
+
+    function onEscape(e) {
+      if (e.key === 'Escape') toggleDropdown(false);
     }
 
     trigger.addEventListener('click', function (e) {
@@ -81,27 +134,17 @@
       toggleDropdown(dropdown.hasAttribute('hidden'));
     });
 
-    document.addEventListener('click', function () { toggleDropdown(false); });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') toggleDropdown(false);
-    });
-
     themeRow.addEventListener('click', function () {
-      var current = document.documentElement.getAttribute('data-theme');
-      var next = current === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      document.documentElement.classList.toggle('dark', next === 'dark');
-      themeRow.textContent = initThemeLabel();
-      if (window.localStorage) localStorage.setItem('opinionpoll-theme', next);
+      setTheme(getTheme() === 'dark' ? 'light' : 'dark');
     });
 
-    dropdown.querySelector('[data-action="signout"]').addEventListener('click', function () {
+    holder.querySelector('[data-action="signout"]').addEventListener('click', function () {
       var client = window.supabase && window.supabase.createClient
         ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
         : null;
       (client ? client.auth.signOut() : Promise.resolve())
         .catch(function () {})
-        .then(function () { window.location.reload(); });
+        .then(function () { window.location.href = '/'; });
     });
   }
 
@@ -112,17 +155,24 @@
   }
 
   function apply(user) {
-    if (!(user && user.id)) return;
+    if (user && user.id) {
+      // Hide Sign In + Get Started, reveal settings icon
+      var signin = document.querySelector('.nav-signin');
+      var cta = document.querySelector('.nav-cta');
+      if (signin) signin.style.display = 'none';
+      if (cta) cta.style.display = 'none';
+      var holder = document.querySelector('.nav-account');
+      if (holder) holder.removeAttribute('hidden');
 
-    // All "Get Started" / "Open App" CTAs become Dashboard links
-    upgradeToDashboard(document.querySelector('.navbar-actions .btn-primary'));
-    upgradeToDashboard(document.querySelector('.mobile-menu .btn-primary'));
-    upgradeToDashboard(document.querySelector('.hero-actions .btn-ink'));
-    document.querySelectorAll('.footer-col a[href="/login"]').forEach(function (a) {
-      upgradeToDashboard(a);
-    });
+      upgradeToDashboard(document.querySelector('.mobile-menu .btn-primary'));
+      upgradeToDashboard(document.querySelector('.hero-actions .btn-ink'));
+      document.querySelectorAll('.footer-col a[href="/login"]').forEach(function (a) {
+        upgradeToDashboard(a);
+      });
 
-    buildProfileMenu(user);
+      buildAccountMenu(user);
+    }
+    // Logged out: leave static CTAs (they point to /login) and nav-account hidden.
   }
 
   document.addEventListener('DOMContentLoaded', function () {
