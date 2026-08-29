@@ -1,0 +1,5 @@
+# OpinionPoll Website
+User-agent: *
+Allow: /
+
+Sitemap: https://opinionpoll.pk/sitemap.xml

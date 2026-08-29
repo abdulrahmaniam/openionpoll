@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 40" fill="none">
+  <!-- Icon: Connected nodes forming a unified shape -->
+  <g>
+    <line x1="12" y1="12" x2="28" y2="20" stroke="#66FCF1" stroke-width="2" stroke-linecap="round"/>
+    <line x1="28" y1="20" x2="12" y2="28" stroke="#66FCF1" stroke-width="2" stroke-linecap="round"/>
+    <line x1="28" y1="20" x2="36" y2="10" stroke="#45A29E" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="28" y1="20" x2="36" y2="30" stroke="#45A29E" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="12" y1="12" x2="12" y2="28" stroke="#45A29E" stroke-width="1.5" stroke-linecap="round"/>
+    <circle cx="28" cy="20" r="4" fill="#66FCF1"/>
+    <circle cx="12" cy="12" r="3" fill="#45A29E"/>
+    <circle cx="12" cy="28" r="3" fill="#45A29E"/>
+    <circle cx="36" cy="10" r="2.5" fill="#C5C6C7"/>
+    <circle cx="36" cy="30" r="2.5" fill="#C5C6C7"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="48" y="26" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700" fill="#FFFFFF" letter-spacing="-0.5">OpinionPoll</text>
+</svg>
