@@ -1,5 +1,5 @@
 -- ============================================
--- OpinionPoll Marketing Site — Tables + RLS
+-- OpinionPoll Marketing Site - Tables + RLS
 -- Run this in your Supabase SQL Editor
 -- ============================================
 

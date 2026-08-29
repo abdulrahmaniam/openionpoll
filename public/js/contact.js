@@ -1,5 +1,5 @@
 /* ============================================
-   Contact.js — Contact Form Handling
+   Contact.js - Contact Form Handling
    ============================================ */
 
 (function () {

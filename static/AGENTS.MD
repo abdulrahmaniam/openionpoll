@@ -1,4 +1,4 @@
-# OpinionPoll Website — Agent Instructions
+# OpinionPoll Website - Agent Instructions
 
 - Read README.md completely before making changes.
 - Implement the project phase by phase in the exact order defined there.

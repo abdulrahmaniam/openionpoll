@@ -1,5 +1,5 @@
 /* ============================================
-   Animations.js — Scroll Reveal (IntersectionObserver)
+   Animations.js - Scroll Reveal (IntersectionObserver)
    ============================================ */
 
 (function () {

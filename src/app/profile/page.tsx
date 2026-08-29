@@ -15,7 +15,7 @@ function displayName(user: { user_metadata?: Record<string, unknown>; email?: st
 }
 
 function displayEmail(user: { email?: string | null } | null): string {
-  return user?.email || '—';
+  return user?.email || '-';
 }
 
 export default function ProfilePage() {

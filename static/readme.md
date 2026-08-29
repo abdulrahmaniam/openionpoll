@@ -1,4 +1,4 @@
-OpinionPoll.pk — Marketing Website Implementation Plan
+OpinionPoll.pk - Marketing Website Implementation Plan
 
 Purpose: This README is the source-of-truth implementation brief for building the public-facing OpinionPoll website.
 
@@ -230,7 +230,7 @@ opinionpoll-website/
 
 If a production optimization process is later added, keep the source files readable and maintainable.
 
-4. Phase 1 — Establish the Design System
+4. Phase 1 - Establish the Design System
 
 Goal
 
@@ -312,7 +312,7 @@ subtle shadows
 
 Avoid making every element a pill.
 
-5. Phase 2 — Logo and Brand Asset System
+5. Phase 2 - Logo and Brand Asset System
 
 Logo requirements
 
@@ -364,7 +364,7 @@ assets/icons/favicon.svg
 
 The wordmark should be clean and secondary to the icon.
 
-6. Phase 3 — Global Site Shell
+6. Phase 3 - Global Site Shell
 
 Build the shared shell before full page content.
 
@@ -436,7 +436,7 @@ copyright
 
 Do not invent social handles.
 
-7. Phase 4 — Homepage
+7. Phase 4 - Homepage
 
 File:
 
@@ -616,7 +616,7 @@ Do not create testimonials.
 
 Use a section such as:
 
-Designed for teams that care about the quality of the questions — and the quality of the answers.
+Designed for teams that care about the quality of the questions - and the quality of the answers.
 
 This section can highlight product principles instead of invented social proof.
 
@@ -646,7 +646,7 @@ Optional secondary CTA:
 
 Join the Waitlist
 
-8. Phase 5 — Features Page
+8. Phase 5 - Features Page
 
 File:
 
@@ -742,7 +742,7 @@ Describe actual architecture and safeguards.
 
 Do not claim SOC 2, GDPR certification, ISO certification, etc. unless officially achieved.
 
-9. Phase 6 — Pricing Page
+9. Phase 6 - Pricing Page
 
 File:
 
@@ -796,7 +796,7 @@ support
 
 data/privacy
 
-10. Phase 7 — About Page
+10. Phase 7 - About Page
 
 File:
 
@@ -838,7 +838,7 @@ We're building the team behind OpinionPoll.
 
 Do not create fake avatars/names.
 
-11. Phase 8 — Contact Page
+11. Phase 8 - Contact Page
 
 File:
 
@@ -880,7 +880,7 @@ failure state
 
 no secrets in browser code
 
-12. Phase 9 — Waitlist Page
+12. Phase 9 - Waitlist Page
 
 File:
 
@@ -904,7 +904,7 @@ Do not fabricate a waitlist count.
 
 If a live count is eventually added, it must come from real data and must not expose private submissions.
 
-13. Phase 10 — Supabase Integration
+13. Phase 10 - Supabase Integration
 
 Use the same Supabase project as the dashboard only where appropriate.
 
@@ -966,7 +966,7 @@ obviously abusive oversized input
 
 Consider rate limiting / abuse protection before production launch.
 
-14. Phase 11 — JavaScript Architecture
+14. Phase 11 - JavaScript Architecture
 
 main.js
 
@@ -1012,7 +1012,7 @@ avoid parallax
 
 keep all content immediately accessible
 
-15. Phase 12 — Dark Mode
+15. Phase 12 - Dark Mode
 
 Support:
 
@@ -1040,7 +1040,7 @@ form usability
 
 Use subtle atmospheric gradients if desired, but avoid making the page visually noisy.
 
-16. Phase 13 — SEO
+16. Phase 13 - SEO
 
 Every page must include:
 
@@ -1090,7 +1090,7 @@ organization counts
 
 awards
 
-17. Phase 14 — Technical Accessibility & UX Audit
+17. Phase 14 - Technical Accessibility & UX Audit
 
 Before launch, verify:
 
@@ -1146,7 +1146,7 @@ large desktop
 
 Do not merely scale desktop downward. Recompose layouts where necessary.
 
-18. Phase 15 — Cross-Domain Integration
+18. Phase 15 - Cross-Domain Integration
 
 Links from the marketing site to the application:
 
@@ -1166,7 +1166,7 @@ Only make the minimal cross-domain URL changes required in the dashboard reposit
 
 Do not introduce architectural changes into the dashboard as part of the marketing-site work.
 
-19. Phase 16 — 404 Page
+19. Phase 16 - 404 Page
 
 File:
 
@@ -1186,7 +1186,7 @@ same navigation/footer treatment
 
 Avoid making the 404 page a joke or unrelated creative experiment.
 
-20. Phase 17 — Final Visual QA
+20. Phase 17 - Final Visual QA
 
 Before declaring the project finished, inspect the site as a user.
 
@@ -1463,4 +1463,4 @@ Never mark a phase complete while known errors remain.
 
 Before launch, perform the complete truthfulness, accessibility, SEO, security, responsive, and performance audits defined above.
 
-The final website should feel like a real, trustworthy SaaS brand — not a template, mockup, or invented enterprise company.
+The final website should feel like a real, trustworthy SaaS brand - not a template, mockup, or invented enterprise company.

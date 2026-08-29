@@ -1,5 +1,5 @@
 /* ============================================
-   Main.js — Theme, Mobile Nav, Shared UI
+   Main.js - Theme, Mobile Nav, Shared UI
    ============================================ */
 
 (function () {

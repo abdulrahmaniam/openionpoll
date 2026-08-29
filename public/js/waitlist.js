@@ -1,5 +1,5 @@
 /* ============================================
-   Waitlist.js — Waitlist Form Handling
+   Waitlist.js - Waitlist Form Handling
    ============================================ */
 
 (function () {

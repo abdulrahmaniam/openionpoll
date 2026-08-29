@@ -1,5 +1,5 @@
 /* ============================================
-   Sections — Layout, Navigation, Page Structure
+   Sections - Layout, Navigation, Page Structure
    ============================================ */
 
 /* ---- Container ---- */
@@ -21,7 +21,7 @@
 }
 
 /* ============================================
-   NAVBAR — Professional, grounded, not a floating pill
+   NAVBAR - Professional, grounded, not a floating pill
    ============================================ */
 .navbar {
   position: sticky;
@@ -180,7 +180,7 @@
 }
 
 /* ============================================
-   HERO — Two-column, product-led, not centered giant text
+   HERO - Two-column, product-led, not centered giant text
    ============================================ */
 .hero {
   padding: var(--space-5xl) 0 var(--space-4xl);
@@ -255,7 +255,7 @@
   height: 14px;
 }
 
-/* Hero Visual — Product composition, not fake dashboard */
+/* Hero Visual - Product composition, not fake dashboard */
 .hero-visual {
   position: relative;
 }
@@ -323,7 +323,7 @@
 }
 
 /* ============================================
-   SECTION HEADERS — Left-aligned, not always centered
+   SECTION HEADERS - Left-aligned, not always centered
    ============================================ */
 .section-header {
   max-width: 560px;
@@ -366,7 +366,7 @@
 }
 
 /* ============================================
-   FOOTER — Clean, conventional
+   FOOTER - Clean, conventional
    ============================================ */
 .footer {
   border-top: 1px solid var(--border-default);
@@ -434,7 +434,7 @@
 }
 
 /* ============================================
-   PRODUCT VISUAL — Inline product narratives, not fake dashboards
+   PRODUCT VISUAL - Inline product narratives, not fake dashboards
    ============================================ */
 .product-visual {
   background: var(--bg-surface);
@@ -457,7 +457,7 @@
 }
 
 /* ============================================
-   CTA SECTION — Full-width statement, not another card
+   CTA SECTION - Full-width statement, not another card
    ============================================ */
 .cta-section {
   background: var(--bg-dark);
@@ -487,7 +487,7 @@
 }
 
 /* ============================================
-   TWO COLUMN — Varied compositions
+   TWO COLUMN - Varied compositions
    ============================================ */
 .two-col {
   display: grid;
@@ -520,7 +520,7 @@
 }
 
 /* ============================================
-   STEPS — Horizontal flow, numbered, not centered cards
+   STEPS - Horizontal flow, numbered, not centered cards
    ============================================ */
 .steps {
   display: grid;
@@ -569,7 +569,7 @@
 }
 
 /* ============================================
-   FEATURE ROW — Editorial, not identical cards
+   FEATURE ROW - Editorial, not identical cards
    ============================================ */
 .feature-row {
   display: grid;
@@ -646,7 +646,7 @@
 }
 
 /* ============================================
-   AI FLOW — Horizontal timeline, not 5 boxes
+   AI FLOW - Horizontal timeline, not 5 boxes
    ============================================ */
 .ai-timeline {
   display: flex;
@@ -702,7 +702,7 @@
 }
 
 /* ============================================
-   PRICING — Table-like clarity
+   PRICING - Table-like clarity
    ============================================ */
 .pricing-grid {
   display: grid;
@@ -788,7 +788,7 @@
 }
 
 /* ============================================
-   FAQ — Borderless, editorial
+   FAQ - Borderless, editorial
    ============================================ */
 .faq-list {
   display: flex;
@@ -839,7 +839,7 @@ details[open] .faq-question::after {
 }
 
 /* ============================================
-   PRODUCT DEMO BLOCKS — Concrete product narratives
+   PRODUCT DEMO BLOCKS - Concrete product narratives
    ============================================ */
 .demo-block {
   background: var(--bg-surface);
@@ -875,7 +875,7 @@ details[open] .faq-question::after {
 }
 
 /* ============================================
-   STAT ROW — Understated, not glowing
+   STAT ROW - Understated, not glowing
    ============================================ */
 .stat-row {
   display: grid;
@@ -922,7 +922,7 @@ details[open] .faq-question::after {
 }
 
 /* ============================================
-   ABOUT / EDITORIAL — Text-led sections
+   ABOUT / EDITORIAL - Text-led sections
    ============================================ */
 .editorial-section {
   max-width: 720px;
@@ -939,7 +939,7 @@ details[open] .faq-question::after {
   color: var(--text-secondary);
 }
 
-/* Values grid — asymmetric */
+/* Values grid - asymmetric */
 .values-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
