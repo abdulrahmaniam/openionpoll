@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'opinionPoll | AI-Enhanced Forms & Surveys',
     description: 'Create polls',
-    url: 'https://app.opinionpoll.com',
+    url: 'https://opinionpoll.pk',
     siteName: 'opinionPoll',
     locale: 'en_US',
     type: 'website',

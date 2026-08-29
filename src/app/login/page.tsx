@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import { Mail, Lock, Loader2, LogIn, UserPlus, Home } from 'lucide-react';
+import { Loader2, Home } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { EASE_OUT } from '@/lib/motion';
 
@@ -15,12 +15,19 @@ function LoginCard() {
   const prefersReducedMotion = useReducedMotion();
   const { user } = useAuth();
 
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  // NOTE: Email/password sign-in + sign-up is currently DISABLED (Google-only).
+  // To re-enable later (requires an SMTP provider for confirmation/reset emails),
+  // uncomment the blocks marked `EMAIL/PASSWORD` below.
+  // Google-only auth needs no email service.
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+
+  // --- EMAIL/PASSWORD (future, disabled) -------------------------------
+  // const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  // const [email, setEmail] = useState('');
+  // const [password, setPassword] = useState('');
+  // const [message, setMessage] = useState<string | null>(null);
+  // ---------------------------------------------------------------------
 
   const next = searchParams.get('next') || '/dashboard';
 
@@ -43,32 +50,34 @@ function LoginCard() {
     }
   };
 
-  const handleEmailAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    setMessage(null);
-    try {
-      if (!email || !password) throw new Error('Please fill in all fields.');
-      if (password.length < 6)
-        throw new Error('Password must be at least 6 characters long.');
-
-      if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email, password });
-        if (error) throw error;
-        setMessage('Account created! Check your email to confirm your address, then sign in.');
-        setMode('signin');
-        setPassword('');
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Authentication failed.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  // --- EMAIL/PASSWORD (future, disabled) -------------------------------
+  // const handleEmailAuth = async (e: React.FormEvent) => {
+  //   e.preventDefault();
+  //   setLoading(true);
+  //   setError(null);
+  //   setMessage(null);
+  //   try {
+  //     if (!email || !password) throw new Error('Please fill in all fields.');
+  //     if (password.length < 6)
+  //       throw new Error('Password must be at least 6 characters long.');
+  //
+  //     if (mode === 'signup') {
+  //       const { error } = await supabase.auth.signUp({ email, password });
+  //       if (error) throw error;
+  //       setMessage('Account created! Check your email to confirm your address, then sign in.');
+  //       setMode('signin');
+  //       setPassword('');
+  //     } else {
+  //       const { error } = await supabase.auth.signInWithPassword({ email, password });
+  //       if (error) throw error;
+  //     }
+  //   } catch (e) {
+  //     setError(e instanceof Error ? e.message : 'Authentication failed.');
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // };
+  // ---------------------------------------------------------------------
 
   return (
     <motion.div
@@ -88,12 +97,10 @@ function LoginCard() {
             </span>
           </Link>
           <h1 className="mt-6 text-2xl font-bold text-surface-light-text dark:text-surface-dark-text">
-            {mode === 'signin' ? 'Welcome back' : 'Create your account'}
+            Welcome back
           </h1>
           <p className="mt-2 text-muted-light dark:text-muted-dark">
-            {mode === 'signin'
-              ? 'Sign in to continue to your dashboard'
-              : 'Join opinionPoll to start creating polls'}
+            Sign in to continue to your dashboard
           </p>
         </div>
 
@@ -111,6 +118,15 @@ function LoginCard() {
           Continue with Google
         </button>
 
+        {error && (
+          <p className="mt-4 text-center text-sm text-red-500" role="alert">{error}</p>
+        )}
+
+        {/*
+        ---- EMAIL/PASSWORD (future, disabled) -----------------------------
+        To re-enable later (requires an SMTP provider for confirmation/reset
+        emails), uncomment this whole block AND the handlers above.
+        --------------------------------------------------------------------
         <div className="my-6 flex items-center gap-3">
           <div className="h-px flex-1 bg-gray-200 dark:bg-white/10" />
           <span className="text-xs uppercase tracking-wider text-gray-400 dark:text-gray-500">or</span>
@@ -156,9 +172,6 @@ function LoginCard() {
             </div>
           </div>
 
-          {error && (
-            <p className="text-sm text-red-500" role="alert">{error}</p>
-          )}
           {message && (
             <p className="text-sm text-brand-secondary">{message}</p>
           )}
@@ -196,6 +209,8 @@ function LoginCard() {
             </>
           )}
         </div>
+        --------------------------------------------------------------------
+        */}
       </div>
 
       <Link
