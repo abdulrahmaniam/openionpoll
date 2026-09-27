@@ -35,6 +35,8 @@ export default function Modal({
     if (!open) return;
 
     const previousFocus = document.activeElement as HTMLElement | null;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -46,12 +48,16 @@ export default function Modal({
         const focusables = panelRef.current.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])'
         );
-        if (focusables.length === 0) return;
+        if (focusables.length === 0) {
+          event.preventDefault();
+          panelRef.current.focus();
+          return;
+        }
 
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
 
-        if (event.shiftKey && document.activeElement === first) {
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) {
           event.preventDefault();
           last.focus();
         } else if (!event.shiftKey && document.activeElement === last) {
@@ -69,6 +75,7 @@ export default function Modal({
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousBodyOverflow;
       cancelAnimationFrame(raf);
       previousFocus?.focus?.();
     };
@@ -82,7 +89,7 @@ export default function Modal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: prefersReducedMotion ? 0.15 : 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain overflow-y-auto bg-black/50 p-4 backdrop-blur-sm"
           onClick={onClose}
         >
           <motion.div
@@ -97,7 +104,7 @@ export default function Modal({
             transition={{ duration: prefersReducedMotion ? 0.15 : DURATION_MODAL, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className={cn(
-              'surface w-full rounded-2xl p-6 shadow-2xl outline-none',
+              'surface max-h-[calc(100dvh-2rem)] w-full overflow-y-auto overscroll-contain rounded-2xl p-6 shadow-2xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2',
               maxWidth === 'md' ? 'max-w-md' : 'max-w-sm'
             )}
           >

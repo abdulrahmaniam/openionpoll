@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Check, FileDown, LockKeyhole, UsersRound } from 'lucide-react';
 import { MarketingShell } from '@/components/MarketingShell';
+import { marketingMetadata } from '@/lib/marketing-metadata';
 
 const capabilities = [
   { icon: Check, title: 'Ask a clear question', description: 'Build a poll with choice, rating, or written-response questions. Review every AI-generated suggestion before it becomes a draft.' },
@@ -9,7 +10,7 @@ const capabilities = [
   { icon: FileDown, title: 'Review and export responses', description: 'See response patterns and written answers, then download a CSV for the rest of your team.' },
 ];
 
-export const metadata = { title: 'Features | OpinionPoll', description: 'OpinionPoll capabilities for organizations: poll creation, shared workspaces, response privacy, results, and owner-controlled AI.' };
+export const metadata = marketingMetadata('/features', 'Features', 'OpinionPoll capabilities for organizations: poll creation, shared workspaces, response privacy, results, and owner-controlled AI.');
 
 export default function FeaturesPage() {
   return <MarketingShell><main id="main-content" className="mx-auto max-w-7xl px-4 py-14 sm:px-8 sm:py-20">

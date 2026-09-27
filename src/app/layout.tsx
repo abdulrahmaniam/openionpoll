@@ -1,6 +1,5 @@
 import './globals.css';
 import { Inter } from 'next/font/google';
-import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import type { Metadata, Viewport } from 'next';
 
@@ -14,6 +13,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://opinionpoll.pk'),
   title: 'OpinionPoll — Make better decisions together',
   description: 'Free opinion polls for teams, companies, and organizations. Ask clearly, collect perspectives, and learn from the results.',
+  applicationName: 'OpinionPoll',
   keywords: ['opinion polls', 'organizational surveys', 'team feedback', 'community insights', 'OpinionPoll'],
   authors: [{ name: 'opinionPoll' }],
   icons: {
@@ -28,7 +28,9 @@ export const metadata: Metadata = {
     siteName: 'opinionPoll',
     locale: 'en_US',
     type: 'website',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'OpinionPoll — free opinion polls for teams and organizations' }],
   },
+  twitter: { card: 'summary_large_image', title: 'OpinionPoll — Make better decisions together', description: 'Free opinion polls for teams, companies, and organizations.', images: ['/opengraph-image'] },
 };
 
 export const viewport: Viewport = {
@@ -48,9 +50,7 @@ export default function RootLayout({
       <body className={`min-h-screen ${inter.variable}`}>
         <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--surface)] focus:px-4 focus:py-3 focus:font-semibold focus:text-[var(--ink)]">Skip to main content</a>
         <ThemeProvider>
-          <AuthProvider>
-            {children}
-          </AuthProvider>
+          {children}
         </ThemeProvider>
       </body>
     </html>

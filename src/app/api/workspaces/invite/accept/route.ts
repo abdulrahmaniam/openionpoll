@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { getSupabaseAdmin, supabasePublic } from '@/lib/supabase-admin';
+import { readBoundedJson } from '@/lib/http';
 
 export async function POST(request: NextRequest) {
   const bearer = request.headers.get('authorization');
@@ -10,12 +11,9 @@ export async function POST(request: NextRequest) {
   const user = authData.user;
   if (authError || !user?.email) return Response.json({ error: 'Your session is invalid. Sign in again.' }, { status: 401 });
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return Response.json({ error: 'The request was not valid JSON.' }, { status: 400 });
-  }
+  const parsed = await readBoundedJson(request, 1_000);
+  if (!parsed.ok) return Response.json({ error: parsed.reason === 'too_large' ? 'The request is too large.' : 'The request was not valid JSON.' }, { status: parsed.reason === 'too_large' ? 413 : 400 });
+  const payload = parsed.value;
   const rawToken = payload && typeof payload === 'object' && 'token' in payload ? payload.token : null;
   if (typeof rawToken !== 'string' || rawToken.length < 32 || rawToken.length > 128) {
     return Response.json({ error: 'This invitation link is invalid.' }, { status: 400 });

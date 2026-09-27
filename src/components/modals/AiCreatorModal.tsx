@@ -103,7 +103,6 @@ export default function AiCreatorModal({ open, workspaceId, onClose, onUseDraft 
           <label htmlFor="ai-poll-prompt" className="field-label">What should this poll help your team understand?</label>
           <textarea
             id="ai-poll-prompt"
-            autoFocus
             rows={5}
             maxLength={1200}
             value={prompt}

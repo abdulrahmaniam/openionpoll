@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { ArrowRight, Check } from 'lucide-react';
 import { MarketingShell } from '@/components/MarketingShell';
+import { marketingMetadata } from '@/lib/marketing-metadata';
 
-export const metadata = { title: 'Free to use | OpinionPoll', description: 'OpinionPoll is currently free to use for companies and organizations.' };
+export const metadata = marketingMetadata('/pricing', 'Free to use', 'OpinionPoll is currently free to use for companies and organizations.');
 
 const included = ['Create and share polls', 'Collaborate in workspaces', 'Review and export responses', 'Use optional AI after administrator setup'];
 

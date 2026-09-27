@@ -13,7 +13,7 @@ export function ContactForm() {
       const response = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
       const payload = await response.json() as { error?: string };
       if (!response.ok) throw new Error(payload.error || 'Your message could not be sent.');
-      form.reset(); setStatus('Thanks. Your message has been sent.');
+      form.reset(); setStatus('Thanks. Your message has been received.');
     } catch (error) { setStatus(error instanceof Error ? error.message : 'Your message could not be sent.'); }
     finally { setBusy(false); }
   }

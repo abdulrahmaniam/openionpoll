@@ -23,6 +23,10 @@ export default function DashboardPage() {
   const { workspace, isLoading: workspaceLoading } = useWorkspace();
   const router = useRouter();
   const [polls, setPolls] = useState<Form[]>([]);
+  const [totalPolls, setTotalPolls] = useState(0);
+  const [statusTotals, setStatusTotals] = useState({ open: 0, draft: 0, closed: 0 });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [loadedWorkspaceId, setLoadedWorkspaceId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
@@ -35,18 +39,22 @@ export default function DashboardPage() {
     if (!user || !workspace) {
       return;
     }
-    const { data, error: loadError } = await supabase
-      .from('forms')
-      .select('id, user_id, workspace_id, title, description, response_mode, limit_one_response, questions, status, ai_analysis_enabled, created_at')
-      .eq('workspace_id', workspace.id)
-      .order('created_at', { ascending: false });
+    setIsLoading(true);
+    const [pollPage, openCount, draftCount, closedCount] = await Promise.all([
+      supabase.from('forms').select('id, user_id, workspace_id, title, description, response_mode, limit_one_response, questions, status, ai_analysis_enabled, created_at', { count: 'exact' }).eq('workspace_id', workspace.id).order('created_at', { ascending: false }).order('id', { ascending: false }).range(0, 99),
+      supabase.from('forms').select('id', { count: 'exact', head: true }).eq('workspace_id', workspace.id).eq('status', 'open'),
+      supabase.from('forms').select('id', { count: 'exact', head: true }).eq('workspace_id', workspace.id).eq('status', 'draft'),
+      supabase.from('forms').select('id', { count: 'exact', head: true }).eq('workspace_id', workspace.id).eq('status', 'closed'),
+    ]);
     setError(null);
-    if (loadError) {
-      console.error('Poll list load failed:', loadError);
+    if (pollPage.error || openCount.error || draftCount.error || closedCount.error) {
+      console.error('Poll list load failed:', pollPage.error ?? openCount.error ?? draftCount.error ?? closedCount.error);
       setError('Polls could not be loaded. Refresh the page to try again.');
       setPolls([]);
     } else {
-      setPolls((data ?? []) as Form[]);
+      setPolls((pollPage.data ?? []) as Form[]);
+      setTotalPolls(pollPage.count ?? 0);
+      setStatusTotals({ open: openCount.count ?? 0, draft: draftCount.count ?? 0, closed: closedCount.count ?? 0 });
     }
     setIsLoading(false);
     setLoadedWorkspaceId(workspace.id);
@@ -54,13 +62,27 @@ export default function DashboardPage() {
 
   useEffect(() => { void Promise.resolve().then(loadPolls); }, [loadPolls]);
 
+  const loadMorePolls = async () => {
+    if (!workspace || loadingMore || polls.length >= totalPolls) return;
+    setLoadingMore(true); setLoadMoreError(null);
+    const { data, error: pageError } = await supabase.from('forms')
+      .select('id, user_id, workspace_id, title, description, response_mode, limit_one_response, questions, status, ai_analysis_enabled, created_at')
+      .eq('workspace_id', workspace.id)
+      .order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(polls.length, polls.length + 99);
+    if (pageError) setLoadMoreError('More polls could not be loaded. Try again.');
+    else setPolls((current) => {
+      const seen = new Set(current.map((poll) => poll.id));
+      return [...current, ...((data ?? []) as Form[]).filter((poll) => !seen.has(poll.id))];
+    });
+    setLoadingMore(false);
+  };
+
   const canCreate = workspace ? ['owner', 'admin', 'editor'].includes(workspace.role) : false;
   const totals = useMemo(() => ({
-    all: polls.length,
-    open: polls.filter((poll) => poll.status === 'open').length,
-    draft: polls.filter((poll) => poll.status === 'draft').length,
-    closed: polls.filter((poll) => poll.status === 'closed').length,
-  }), [polls]);
+    all: totalPolls,
+    ...statusTotals,
+  }), [statusTotals, totalPolls]);
   const visiblePolls = useMemo(() => polls.filter((poll) => {
     const matchesStatus = filter === 'all' || poll.status === filter;
     const matchesQuery = `${poll.title} ${poll.description ?? ''}`.toLowerCase().includes(query.trim().toLowerCase());
@@ -124,7 +146,7 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-4 border-b border-[var(--line)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
             <h2 id="poll-list-title" className="text-base font-semibold">Workspace polls</h2>
-            <p className="mt-1 text-sm text-muted">{workspace?.name ?? 'Current workspace'}</p>
+            <p className="mt-1 text-sm text-muted">{workspace?.name ?? 'Current workspace'}{totalPolls > polls.length ? ` · Showing ${polls.length} of ${totalPolls} polls` : ''}</p>
           </div>
           <label className="relative block w-full sm:max-w-xs">
             <span className="sr-only">Search polls</span>
@@ -133,8 +155,8 @@ export default function DashboardPage() {
           </label>
         </div>
 
-        <div className="flex gap-1 overflow-x-auto border-b border-[var(--line)] px-3 py-2" role="tablist" aria-label="Filter polls">
-          {(['all', 'open', 'draft', 'closed'] as const).map((item) => <button key={item} type="button" role="tab" aria-selected={filter === item} onClick={() => setFilter(item)} className={cn('min-h-9 shrink-0 rounded-md px-3 text-sm font-medium capitalize', filter === item ? 'bg-[var(--brand-soft)] text-[var(--brand-strong)]' : 'text-muted hover:bg-[var(--surface-subtle)]')}>{item === 'all' ? 'All polls' : item === 'closed' ? 'Ended' : item}</button>)}
+        <div className="flex gap-1 overflow-x-auto border-b border-[var(--line)] px-3 py-2" role="group" aria-label="Filter polls">
+          {(['all', 'open', 'draft', 'closed'] as const).map((item) => <button key={item} type="button" aria-pressed={filter === item} onClick={() => setFilter(item)} className={cn('min-h-11 shrink-0 rounded-md px-3 text-sm font-medium capitalize', filter === item ? 'bg-[var(--brand-soft)] text-[var(--brand-strong)]' : 'text-muted hover:bg-[var(--surface-subtle)]')}>{item === 'all' ? 'All polls' : item === 'closed' ? 'Ended' : item}</button>)}
         </div>
 
         {workspaceLoading || (!!workspace && (isLoading || loadedWorkspaceId !== workspace.id)) ? <div className="flex min-h-40 items-center justify-center"><LoaderCircle aria-label="Loading polls" className="h-6 w-6 animate-spin text-[var(--brand)]" /></div> : visiblePolls.length ? (
@@ -146,8 +168,8 @@ export default function DashboardPage() {
               </div>
               <StatusBadge status={poll.status} />
               <div className="flex gap-2">
-                <Link href={`/dashboard/editor/${poll.id}`} className="button-secondary min-h-9 px-3 text-sm">Edit</Link>
-                <Link href={`/dashboard/responses/${poll.id}`} className="button-secondary min-h-9 px-3 text-sm"><BarChart3 aria-hidden className="h-4 w-4" /> Results</Link>
+                <Link href={`/dashboard/editor/${poll.id}`} className="button-secondary px-3 text-sm">Edit</Link>
+                <Link href={`/dashboard/responses/${poll.id}`} className="button-secondary px-3 text-sm"><BarChart3 aria-hidden className="h-4 w-4" /> Results</Link>
               </div>
             </li>)}
           </ul>
@@ -159,6 +181,7 @@ export default function DashboardPage() {
             {canCreate && <div className="mt-6 flex flex-wrap justify-center gap-2"><button type="button" onClick={() => setAiOpen(true)} className="button-secondary"><Sparkles aria-hidden className="h-4 w-4" /> Draft with AI</button><button type="button" onClick={() => void createPoll()} className="button-primary"><CirclePlus aria-hidden className="h-4 w-4" /> Start a poll</button></div>}
           </div>
         )}
+        {totalPolls > polls.length && <div className="border-t border-[var(--line)] px-4 py-4 text-center"><button type="button" onClick={() => void loadMorePolls()} disabled={loadingMore} className="button-secondary">{loadingMore ? 'Loading polls…' : `Load next ${Math.min(100, totalPolls - polls.length)} polls`}</button>{loadMoreError && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{loadMoreError}</p>}</div>}
       </section>
 
       <AiCreatorModal open={aiOpen} workspaceId={workspace?.id ?? ''} onClose={() => setAiOpen(false)} onUseDraft={(draft) => createPoll(draft)} />

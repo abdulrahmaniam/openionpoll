@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { getSupabaseAdmin, supabasePublic } from '@/lib/supabase-admin';
+import { readBoundedJson } from '@/lib/http';
 
 async function getAuthenticatedUser(request: NextRequest) {
   const authorization = request.headers.get('authorization');
@@ -14,12 +15,9 @@ export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user) return Response.json({ error: 'Sign in to create a workspace.' }, { status: 401 });
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return Response.json({ error: 'The request was not valid JSON.' }, { status: 400 });
-  }
+  const parsed = await readBoundedJson(request, 2_000);
+  if (!parsed.ok) return Response.json({ error: parsed.reason === 'too_large' ? 'The request is too large.' : 'The request was not valid JSON.' }, { status: parsed.reason === 'too_large' ? 413 : 400 });
+  const payload = parsed.value;
 
   const name = payload && typeof payload === 'object' && 'name' in payload ? payload.name : null;
   if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 120) {

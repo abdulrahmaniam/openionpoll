@@ -4,6 +4,7 @@ import { askForJson } from '@/lib/ai-provider';
 import { getSupabaseAdmin, supabasePublic } from '@/lib/supabase-admin';
 import { sanitizeText } from '@/lib/validation';
 import type { Question, QuestionType } from '@/types/form';
+import { readBoundedJson } from '@/lib/http';
 
 const ALLOWED_TYPES = new Set<QuestionType>(['short_text', 'long_text', 'multiple_choice', 'checkbox', 'dropdown', 'rating']);
 const MAX_DAILY_AI_REQUESTS = 8;
@@ -13,7 +14,8 @@ function fail(message: string, status: number) {
 }
 
 export async function POST(request: NextRequest) {
-  if (Number(request.headers.get('content-length') || 0) > 8_000) return fail('This description is too large.', 413);
+  const parsed = await readBoundedJson(request, 8_000);
+  if (!parsed.ok) return fail(parsed.reason === 'too_large' ? 'This description is too large.' : 'The request was not valid JSON.', parsed.reason === 'too_large' ? 413 : 400);
   const bearer = request.headers.get('authorization');
   const sessionToken = bearer?.startsWith('Bearer ') ? bearer.slice(7) : null;
   if (!sessionToken) return fail('Sign in to create a poll draft.', 401);
@@ -21,20 +23,7 @@ export async function POST(request: NextRequest) {
   const user = authData.user;
   if (authError || !user) return fail('Your session has expired. Sign in again.', 401);
 
-  let raw: string;
-  try {
-    raw = await request.text();
-  } catch {
-    return fail('The request could not be read.', 400);
-  }
-  if (new TextEncoder().encode(raw).byteLength > 8_000) return fail('This description is too large.', 413);
-
-  let input: unknown;
-  try {
-    input = JSON.parse(raw);
-  } catch {
-    return fail('The request was not valid JSON.', 400);
-  }
+  const input = parsed.value;
   const payload = input && typeof input === 'object' ? input as Record<string, unknown> : {};
   if (typeof payload.workspace_id !== 'string' || typeof payload.prompt !== 'string') return fail('Add a workspace and a description for your poll.', 400);
   const prompt = sanitizeText(payload.prompt).trim();

@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { ArrowRight, Building2, MessagesSquare } from 'lucide-react';
 import { MarketingShell } from '@/components/MarketingShell';
+import { marketingMetadata } from '@/lib/marketing-metadata';
 
-export const metadata = { title: 'About | OpinionPoll', description: 'OpinionPoll helps organizations ask better questions and understand the perspectives behind the answers.' };
+export const metadata = marketingMetadata('/about', 'About OpinionPoll', 'OpinionPoll helps organizations ask better questions and understand the perspectives behind the answers.');
 
 export default function AboutPage() {
   return <MarketingShell><main id="main-content" className="mx-auto max-w-6xl px-4 py-14 sm:px-8 sm:py-20">

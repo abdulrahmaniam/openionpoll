@@ -8,14 +8,14 @@ The public site and app are now built from one Next.js application. Internal dat
 
 1. Install Node.js supported by the pinned Next.js release.
 2. Copy `.env.example` to `.env.local` and fill in the Supabase project URL, public anon key, and server-only service role key.
-3. Apply the existing Supabase migration first, then `supabase/migrations/20260927170000_opinionpoll_workspaces_poll_controls.sql` using the Supabase SQL editor or the project's normal migration workflow.
+3. Apply the migrations in filename order: `supabase/migrations/20260927163021_public_api_rate_limits.sql`, then `supabase/migrations/20260927170000_opinionpoll_workspaces_poll_controls.sql`, using the Supabase SQL editor or the project's normal migration workflow.
 4. Run `npm install`, then `npm run dev`.
 
 Never expose `SUPABASE_SERVICE_ROLE_KEY` or an AI provider key through a `NEXT_PUBLIC_` variable. Do not commit `.env.local`.
 
 ## Supabase migration
 
-The new migration creates workspace membership and invitation tables, moves existing polls into personal workspaces, adds poll lifecycle and AI consent fields, and applies RLS policies. Apply it to a staging project first, confirm current records and existing share links, then apply it to production. The public poll reader uses a server route so anonymous Data API access to the full `forms` table is revoked. Response submission remains server-side.
+The rate-limit migration adds a private-by-grant database bucket for public API quotas; it stores keyed HMACs rather than raw IP addresses. The workspace migration creates collaboration and invitation tables, moves existing polls into personal workspaces, adds poll lifecycle and AI consent fields, and applies RLS policies. Apply all migrations to a staging project first, confirm current records and existing share links, and verify requests through the deployed reverse proxy before applying them to production. Public routes require Hostinger (or the active proxy) to overwrite or append a trusted `X-Real-IP` or `X-Forwarded-For` client-address header; the app deliberately fails closed if no address is available. The public poll reader uses a server route so anonymous Data API access to the full `forms` table is revoked. Response submission remains server-side.
 
 The migration is additive for existing poll and response records. Review the migration in your Supabase project before applying it; no database has been changed by this repository work.
 
@@ -39,8 +39,8 @@ Configure the Supabase OAuth redirect allowlist for every domain used to sign in
 
 ## Known launch work
 
-- Add and verify an abuse/rate-limiting strategy for public contact and response routes before broad promotion.
-- Confirm the Supabase migration on a staging database and verify workspace, invite, publish/close, and response flows with real auth.
+- Apply and verify the Supabase migrations on a staging database, then confirm workspace, invite, publish/close, rate-limit, and response flows with real auth.
 - Complete legal review of the draft privacy and terms pages, including operator identity, hosting locations, retention, and jurisdiction-specific disclosures.
 - Configure an AI provider key only after reviewing its current free-tier limits and data terms. No provider key is included in the repo.
 - Align Hostinger domains to the unified Next.js deployment, then check legacy `.html` redirects and OAuth callbacks in the live environment.
+- Contact submissions are saved in Supabase; no email delivery or in-app contact inbox is configured yet.

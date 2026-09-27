@@ -2,26 +2,16 @@ import { NextRequest } from 'next/server';
 import type { Form } from '@/types/form';
 import { validateAnswers } from '@/lib/validation';
 import { getSupabaseAdmin, supabasePublic } from '@/lib/supabase-admin';
+import { consumePublicRateLimits } from '@/lib/rate-limit';
+import { readBoundedJson } from '@/lib/http';
 
 export const dynamic = 'force-dynamic';
 const MAX_SUBMISSION_BYTES = 64 * 1024;
 
 export async function POST(request: NextRequest) {
-  const declaredLength = Number(request.headers.get('content-length') ?? 0);
-  if (declaredLength > MAX_SUBMISSION_BYTES) {
-    return Response.json({ ok: false, error: 'This response is too large.' }, { status: 413 });
-  }
-
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (new TextEncoder().encode(raw).byteLength > MAX_SUBMISSION_BYTES) {
-      return Response.json({ ok: false, error: 'This response is too large.' }, { status: 413 });
-    }
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json({ ok: false, error: 'Invalid JSON payload.' }, { status: 400 });
-  }
+  const parsed = await readBoundedJson(request, MAX_SUBMISSION_BYTES);
+  if (!parsed.ok) return Response.json({ ok: false, error: parsed.reason === 'too_large' ? 'This response is too large.' : 'Invalid JSON payload.' }, { status: parsed.reason === 'too_large' ? 413 : 400 });
+  const body = parsed.value;
 
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     return Response.json({ ok: false, error: 'Malformed submission payload.' }, { status: 400 });
@@ -65,14 +55,24 @@ export async function POST(request: NextRequest) {
     return Response.json({ ok: false, error: result.error ?? 'This response is invalid.' }, { status: 400 });
   }
 
+  const rate = await consumePublicRateLimits(request, [
+    { scope: 'responses-ip', context: form_id, limit: 120 },
+    { scope: 'responses-poll', context: form_id, limit: 1200 },
+  ], 60);
+  if (rate === 'limited') return Response.json({ ok: false, error: 'Too many responses are being submitted right now. Please wait a minute and try again.' }, { status: 429, headers: { 'Retry-After': '60' } });
+  if (rate === 'unavailable') return Response.json({ ok: false, error: 'Responses are temporarily unavailable. Please try again later.' }, { status: 503 });
+
   const { error: insertError } = await getSupabaseAdmin().from('responses').insert({
     form_id,
     respondent_email,
-    respondent_user_id: user?.id ?? null,
+    respondent_user_id: typedForm.limit_one_response ? user?.id ?? null : null,
     answers: result.answers,
   });
 
   if (insertError) {
+    if (insertError.code === 'P0001' && insertError.message.includes('poll_not_open')) {
+      return Response.json({ ok: false, error: 'This poll is no longer accepting responses.' }, { status: 410 });
+    }
     if (insertError.code === 'P0001' && insertError.message.includes('limit_one_response')) {
       return Response.json({ ok: false, error: 'You have already responded to this poll.' }, { status: 409 });
     }

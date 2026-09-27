@@ -34,14 +34,26 @@ create table if not exists public.workspace_invites (
 
 alter table public.forms
   add column if not exists workspace_id uuid references public.workspaces(id) on delete cascade,
-  add column if not exists status text not null default 'draft' check (status in ('draft', 'open', 'closed')),
   add column if not exists ai_analysis_enabled boolean not null default false;
+
+-- Preserve legacy share links when this column is first introduced. New polls
+-- still default to drafts, and rerunning the migration never republishes drafts.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'forms' and column_name = 'status'
+  ) then
+    alter table public.forms
+      add column status text not null default 'open'
+      check (status in ('draft', 'open', 'closed'));
+    alter table public.forms alter column status set default 'draft';
+  end if;
+end;
+$$;
 
 alter table public.responses
   add column if not exists respondent_user_id uuid references auth.users(id) on delete set null;
-
--- Existing share links remain active; new polls start as drafts.
-update public.forms set status = 'open' where status = 'draft';
 
 -- Give existing owners a workspace and keep their existing polls in it.
 insert into public.workspaces (name, slug, created_by)
@@ -67,6 +79,7 @@ where f.workspace_id is null
 alter table public.forms alter column workspace_id set not null;
 create index if not exists forms_workspace_created_idx on public.forms (workspace_id, created_at desc);
 create index if not exists responses_form_user_idx on public.responses (form_id, respondent_user_id);
+create index if not exists workspace_members_user_idx on public.workspace_members (user_id, workspace_id);
 
 create table if not exists public.ai_daily_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -304,9 +317,17 @@ set search_path = ''
 as $$
 declare
   form_limit boolean;
+  form_status text;
 begin
-  select f.limit_one_response into form_limit
-  from public.forms f where f.id = new.form_id;
+  -- Serialize against poll closure so a response cannot slip in after an
+  -- organizer ends the poll while the request is being submitted.
+  select f.limit_one_response, f.status into form_limit, form_status
+  from public.forms f where f.id = new.form_id
+  for update;
+
+  if form_status is distinct from 'open' then
+    raise exception 'poll_not_open';
+  end if;
 
   if form_limit then
     if new.respondent_user_id is null then

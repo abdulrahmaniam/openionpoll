@@ -197,21 +197,21 @@ export default function EditorPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/dashboard" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"><ArrowLeft aria-hidden className="h-4 w-4" /> All polls</Link>
+        <Link href="/dashboard" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"><ArrowLeft aria-hidden className="h-4 w-4" /> All polls</Link>
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn('rounded-full px-3 py-1.5 text-xs font-semibold', status === 'open' ? 'bg-[var(--brand-soft)] text-[var(--brand-strong)]' : status === 'closed' ? 'bg-[var(--surface-subtle)] text-[var(--muted)]' : 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200')}>{statusLabel}</span>
-          <Link href={`/dashboard/responses/${form_id}`} className="button-secondary min-h-10 px-3 text-sm"><BarChart3 aria-hidden className="h-4 w-4" /><span className="hidden sm:inline">Results</span></Link>
-          <button type="button" onClick={() => setShowSettings(true)} className="button-secondary min-h-10 px-3 text-sm"><Settings2 aria-hidden className="h-4 w-4" /><span className="hidden sm:inline">Settings</span></button>
-          <button type="button" onClick={() => setShowAiCreator(true)} className="button-secondary min-h-10 px-3 text-sm"><Sparkles aria-hidden className="h-4 w-4 text-[var(--brand)]" /><span className="hidden sm:inline">AI draft</span></button>
-          <button type="button" onClick={() => status === 'open' ? setShowShare(true) : void publishPoll()} disabled={isSaving} className="button-primary min-h-10 px-3 text-sm disabled:opacity-60"><Send aria-hidden className="h-4 w-4" />{shareLabel}</button>
+          <Link href={`/dashboard/responses/${form_id}`} className="button-secondary px-3 text-sm"><BarChart3 aria-hidden className="h-4 w-4" /><span className="hidden sm:inline">Results</span><span className="sr-only sm:hidden">View results</span></Link>
+          <button type="button" onClick={() => setShowSettings(true)} className="button-secondary px-3 text-sm"><Settings2 aria-hidden className="h-4 w-4" /><span className="hidden sm:inline">Settings</span><span className="sr-only sm:hidden">Poll settings</span></button>
+          <button type="button" onClick={() => setShowAiCreator(true)} className="button-secondary px-3 text-sm"><Sparkles aria-hidden className="h-4 w-4 text-[var(--brand)]" /><span className="hidden sm:inline">AI draft</span><span className="sr-only sm:hidden">Create an AI draft</span></button>
+          <button type="button" onClick={() => status === 'open' ? setShowShare(true) : void publishPoll()} disabled={isSaving} className="button-primary px-3 text-sm disabled:opacity-60"><Send aria-hidden className="h-4 w-4" />{shareLabel}</button>
         </div>
       </header>
 
       <div className="surface rounded-xl p-5 sm:p-7">
         <label htmlFor="poll-title" className="sr-only">Poll title</label>
-        <input id="poll-title" value={formData.title} onChange={(event) => { setFormData((current) => ({ ...current, title: event.target.value })); setIsDirty(true); }} placeholder="Untitled poll" maxLength={180} className="w-full border-0 bg-transparent px-0 text-3xl font-bold leading-tight tracking-[-.035em] text-[var(--ink)] placeholder:text-muted/80 focus:outline-none focus:ring-0 sm:text-4xl" />
+        <input id="poll-title" value={formData.title} onChange={(event) => { setFormData((current) => ({ ...current, title: event.target.value })); setIsDirty(true); }} placeholder="Untitled poll" maxLength={180} className="w-full border-0 bg-transparent px-0 text-3xl font-bold leading-tight tracking-[-.035em] text-[var(--ink)] placeholder:text-muted/80 sm:text-4xl" />
         <label htmlFor="poll-description" className="sr-only">Poll description</label>
-        <textarea id="poll-description" value={formData.description} onChange={(event) => { setFormData((current) => ({ ...current, description: event.target.value })); setIsDirty(true); }} placeholder="Add a short description for participants" maxLength={700} rows={2} className="mt-3 w-full resize-y border-0 bg-transparent px-0 text-sm leading-6 text-muted placeholder:text-muted/80 focus:outline-none focus:ring-0" />
+        <textarea id="poll-description" value={formData.description} onChange={(event) => { setFormData((current) => ({ ...current, description: event.target.value })); setIsDirty(true); }} placeholder="Add a short description for participants" maxLength={700} rows={2} className="mt-3 w-full resize-y border-0 bg-transparent px-0 text-sm leading-6 text-muted placeholder:text-muted/80" />
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-4 text-sm text-muted">
           <span>{questionCount} {questionCount === 1 ? 'question' : 'questions'}</span>
           <span aria-live="polite" className="inline-flex items-center gap-1.5">{isSaving ? <><LoaderCircle aria-hidden className="h-4 w-4 animate-spin" /> Saving…</> : showSaved ? <><Check aria-hidden className="h-4 w-4 text-[var(--brand)]" /> All changes saved</> : isDirty ? 'Unsaved changes' : 'Saved'}</span>
@@ -227,7 +227,7 @@ export default function EditorPage() {
       <button type="button" onClick={addQuestion} className="button-secondary mt-4 min-h-12 w-full justify-center border-dashed"><CirclePlus aria-hidden className="h-4 w-4" /> Add question</button>
 
       <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[var(--line)] py-5 sm:flex-row sm:items-center sm:justify-between">
-        {status === 'open' ? <button type="button" onClick={() => void closePoll()} disabled={isSaving} className="min-h-10 self-start rounded-lg px-3 text-sm font-medium text-[var(--danger)] hover:bg-red-500/10 disabled:opacity-50">End poll</button> : <span />}
+        {status === 'open' ? <button type="button" onClick={() => void closePoll()} disabled={isSaving} className="min-h-11 self-start rounded-lg px-3 text-sm font-medium text-[var(--danger)] hover:bg-red-500/10 disabled:opacity-50">End poll</button> : <span />}
         <button type="button" onClick={() => void savePoll()} disabled={isSaving || !isDirty} className="button-primary self-end disabled:cursor-not-allowed disabled:opacity-50"><Save aria-hidden className="h-4 w-4" />{isSaving ? 'Saving…' : 'Save changes'}</button>
       </div>
 

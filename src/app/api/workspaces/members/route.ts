@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { getSupabaseAdmin, supabasePublic } from '@/lib/supabase-admin';
+import { readBoundedJson } from '@/lib/http';
 
 async function authenticate(request: NextRequest) {
   const bearer = request.headers.get('authorization');
@@ -38,8 +39,9 @@ export async function GET(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const user = await authenticate(request);
   if (!user) return Response.json({ error: 'Sign in to remove a teammate.' }, { status: 401 });
-  let body: unknown;
-  try { body = await request.json(); } catch { return Response.json({ error: 'The request was not valid JSON.' }, { status: 400 }); }
+  const parsed = await readBoundedJson(request, 2_000);
+  if (!parsed.ok) return Response.json({ error: parsed.reason === 'too_large' ? 'The request is too large.' : 'The request was not valid JSON.' }, { status: parsed.reason === 'too_large' ? 413 : 400 });
+  const body = parsed.value;
   const payload = body && typeof body === 'object' ? body as Record<string, unknown> : {};
   if (typeof payload.workspace_id !== 'string' || typeof payload.user_id !== 'string') return Response.json({ error: 'Choose a teammate to remove.' }, { status: 400 });
   const admin = getSupabaseAdmin();

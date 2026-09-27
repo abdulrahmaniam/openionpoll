@@ -3,12 +3,14 @@ import { askForJson } from '@/lib/ai-provider';
 import { getSupabaseAdmin, supabasePublic } from '@/lib/supabase-admin';
 import { sanitizeText } from '@/lib/validation';
 import type { Answers, Question } from '@/types/form';
+import { readBoundedJson } from '@/lib/http';
 
 const MAX_DAILY_AI_REQUESTS = 8;
 const MAX_ANALYSIS_CHARACTERS = 24_000;
 
 export async function POST(request: NextRequest) {
-  if (Number(request.headers.get('content-length') || 0) > 2_000) return Response.json({ error: 'The request is too large.' }, { status: 413 });
+  const parsed = await readBoundedJson(request, 2_000);
+  if (!parsed.ok) return Response.json({ error: parsed.reason === 'too_large' ? 'The request is too large.' : 'The request was not valid JSON.' }, { status: parsed.reason === 'too_large' ? 413 : 400 });
   const bearer = request.headers.get('authorization');
   const sessionToken = bearer?.startsWith('Bearer ') ? bearer.slice(7) : null;
   if (!sessionToken) return Response.json({ error: 'Sign in to analyze poll responses.' }, { status: 401 });
@@ -16,12 +18,7 @@ export async function POST(request: NextRequest) {
   const user = authData.user;
   if (authError || !user) return Response.json({ error: 'Your session has expired. Sign in again.' }, { status: 401 });
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: 'The request was not valid JSON.' }, { status: 400 });
-  }
+  const body = parsed.value;
   const pollId = body && typeof body === 'object' && 'poll_id' in body ? body.poll_id : null;
   if (typeof pollId !== 'string' || pollId.length > 64) return Response.json({ error: 'Choose a poll to analyze.' }, { status: 400 });
   if (!(process.env.AI_API_KEY || process.env.GROQ_API_KEY)) return Response.json({ error: 'AI is not configured yet. Ask your workspace admin to add a Groq API key.' }, { status: 503 });
@@ -107,7 +104,7 @@ export async function POST(request: NextRequest) {
       patterns: boundedList(output.patterns), suggested_actions: boundedList(output.suggested_actions),
       limitations: boundedText(output.limitations, 500) || 'AI analysis can miss context and should be reviewed against the original responses.',
     };
-    return Response.json({ analysis: safeAnalysis, included_responses: textRows.length, stored: false }, { headers: { 'Cache-Control': 'no-store' } });
+    return Response.json({ analysis: safeAnalysis, included_text_answers: textRows.length, sampled_responses: responses?.length ?? 0, stored: false }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('AI poll analysis failed:', error);
     const message = error instanceof Error ? error.message : 'AI analysis could not be completed. Please try again.';
