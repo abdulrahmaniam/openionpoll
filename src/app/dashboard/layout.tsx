@@ -2,102 +2,136 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ChevronDown, CircleHelp, ClipboardList, LogOut, Settings, Sparkles } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { WorkspaceProvider, useWorkspace } from '@/contexts/WorkspaceContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import { LayoutDashboard, Settings, LogOut } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { BrandLockup, BrandMark } from '@/components/BrandLockup';
+import ThemeToggle from '@/components/ThemeToggle';
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const { user, signOut } = useAuth();
+const navigation = [
+  { label: 'Polls', href: '/dashboard', icon: ClipboardList },
+  { label: 'Workspace settings', href: '/dashboard/settings', icon: Settings },
+];
 
-  const navItems = [
-    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Settings', href: '/dashboard/settings', icon: Settings },
-  ];
+function WorkspacePicker() {
+  const { workspaces, workspace, isLoading, setWorkspaceId } = useWorkspace();
+
+  if (isLoading) return <div className="h-11 animate-pulse rounded-lg bg-[var(--surface-subtle)]" aria-label="Loading workspaces" />;
+  if (workspaces.length < 2) {
+    return (
+      <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2.5">
+        <p className="truncate text-sm font-semibold">{workspace?.name ?? 'Workspace unavailable'}</p>
+        <p className="mt-0.5 text-xs capitalize text-muted">{workspace?.role ?? 'Setup needed'}</p>
+      </div>
+    );
+  }
 
   return (
-    <ProtectedRoute>
-      <div className="flex min-h-screen bg-surface-light-bg dark:bg-surface-dark-bg">
+    <label className="block">
+      <span className="sr-only">Current workspace</span>
+      <span className="relative block">
+        <select
+          className="field appearance-none pr-9 text-sm font-semibold"
+          value={workspace?.id ?? ''}
+          onChange={(event) => setWorkspaceId(event.target.value)}
+        >
+          {workspaces.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+        <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+      </span>
+    </label>
+  );
+}
 
-        <aside className="hidden md:flex w-64 flex-col fixed inset-y-0 left-0 z-30 bg-white/70 dark:bg-surface-dark-card/70 backdrop-blur-xl border-r border-gray-200 dark:border-white/10">
-          <Link
-            href="/"
-            className="flex h-16 items-center px-6 border-b border-gray-200 dark:border-white/10 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
-          >
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-lg bg-brand-primary flex items-center justify-center text-surface-dark-text font-bold">
-                O
-              </div>
-              <span className="text-lg font-bold text-surface-light-text dark:text-surface-dark-text">opinionPoll</span>
-            </div>
-          </Link>
+function DashboardShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { user, signOut } = useAuth();
+  const { error, isLoading } = useWorkspace();
 
-          <nav className="flex-1 space-y-1 px-3 py-4">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={cn(
-                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
-                    isActive
-                      ? 'bg-brand-primary/10 text-brand-primary'
-                      : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 hover:text-surface-light-text dark:hover:text-white'
-                  )}
-                >
-                  <item.icon className="h-5 w-5" />
-                  {item.name}
-                </Link>
-              );
-            })}
-          </nav>
+  return (
+    <div className="min-h-screen bg-[var(--page)] text-[var(--ink)]">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[264px] flex-col border-r border-[var(--line)] bg-[var(--surface)] px-4 py-5 md:flex">
+        <BrandLockup href="/dashboard" label="OpinionPoll workspace" markSize={42} className="mb-7 px-1" />
 
-          <div className="p-3 border-t border-gray-200 dark:border-white/10">
-            <div className="flex items-center gap-3 px-3 py-2 mb-2">
-              <div className="h-8 w-8 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center text-xs font-bold text-gray-600 dark:text-gray-300">
-                {user?.email?.charAt(0).toUpperCase()}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-surface-light-text dark:text-surface-dark-text truncate">{user?.email}</p>
-              </div>
-            </div>
-            <button
-              onClick={signOut}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-            >
-              <LogOut className="h-5 w-5" /> Sign Out
-            </button>
-          </div>
-        </aside>
+        <div className="mb-7">
+          <p className="mb-2 px-1 text-xs font-semibold uppercase tracking-[.08em] text-muted">Workspace</p>
+          <WorkspacePicker />
+        </div>
 
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/80 dark:bg-surface-dark-card/80 backdrop-blur-xl border-t border-gray-200 dark:border-white/10 pb-safe">
-          <div className="flex justify-around items-center h-16 px-2">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={cn(
-                    'flex flex-col items-center justify-center w-full h-full gap-1',
-                    isActive ? 'text-brand-primary' : 'text-gray-500 dark:text-gray-400'
-                  )}
-                >
-                  <item.icon className="h-5 w-5" />
-                  <span className="text-[10px] font-medium">{item.name}</span>
-                </Link>
-              );
-            })}
-          </div>
+        <nav aria-label="Workspace navigation" className="space-y-1">
+          {navigation.map((item) => {
+            const active = item.href === '/dashboard' ? pathname === item.href || pathname.startsWith('/dashboard/editor') || pathname.startsWith('/dashboard/responses') : pathname.startsWith(item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
+                  active ? 'bg-[var(--brand-soft)] text-[var(--brand-strong)]' : 'text-muted hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]'
+                )}
+              >
+                <item.icon aria-hidden className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        <main className="flex-1 md:ml-64 pb-20 md:pb-0">
+        <div className="mt-auto space-y-4">
+          <div className="rounded-xl bg-[var(--surface-subtle)] p-3">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold">
+              <Sparkles aria-hidden className="h-4 w-4 text-[var(--brand)]" /> AI controls
+            </div>
+            <p className="text-xs leading-5 text-muted">Poll owners choose whether response text can be analyzed.</p>
+          </div>
+          <Link href="/" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]">
+            <CircleHelp aria-hidden className="h-4 w-4" /> Product site
+          </Link>
+          <ThemeToggle className="ml-1" />
+          <div className="border-t border-[var(--line)] pt-3">
+            <div className="mb-2 flex min-w-0 items-center gap-3 px-2 py-2">
+              <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[var(--brand-soft)] text-sm font-bold text-[var(--brand-strong)]">
+                {user?.email?.charAt(0).toUpperCase() ?? 'U'}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted">{user?.email}</span>
+            </div>
+            <button onClick={() => void signOut()} className="flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted hover:bg-[var(--surface-subtle)] hover:text-[var(--danger)]">
+              <LogOut aria-hidden className="h-4 w-4" /> Sign out
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div className="min-h-screen md:ml-[264px]">
+        <header className="sticky top-0 z-20 flex min-h-14 items-center justify-between border-b border-[var(--line)] bg-[var(--page)]/95 px-4 backdrop-blur-sm md:hidden">
+          <Link href="/dashboard" aria-label="OpinionPoll workspace" className="grid h-10 w-10 shrink-0 place-items-center"><BrandMark size={38} /></Link>
+          <div className="flex min-w-0 items-center gap-2"><div className="max-w-[12rem]"><WorkspacePicker /></div><ThemeToggle /></div>
+        </header>
+        <main id="main-content" className="mx-auto min-h-[calc(100vh-56px)] max-w-[1400px] px-4 py-7 pb-24 sm:px-6 lg:px-10 lg:py-9">
+          {!isLoading && error && (
+            <div role="alert" className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-[var(--ink)]">{error}</div>
+          )}
           {children}
         </main>
-
       </div>
+
+      <nav aria-label="Mobile navigation" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t border-[var(--line)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] md:hidden">
+        {navigation.map((item) => {
+          const active = item.href === '/dashboard' ? pathname === item.href || pathname.startsWith('/dashboard/editor') || pathname.startsWith('/dashboard/responses') : pathname.startsWith(item.href);
+          return <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={cn('flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium', active ? 'text-[var(--brand-strong)]' : 'text-muted')}><item.icon aria-hidden className="h-[18px] w-[18px]" />{item.label === 'Workspace settings' ? 'Settings' : item.label}</Link>;
+        })}
+      </nav>
+    </div>
+  );
+}
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <ProtectedRoute>
+      <WorkspaceProvider><DashboardShell>{children}</DashboardShell></WorkspaceProvider>
     </ProtectedRoute>
   );
 }

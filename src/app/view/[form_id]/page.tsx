@@ -4,337 +4,150 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
-import Modal from '@/components/Modal';
-import { Loader2, AlertCircle, CheckCircle2, Home } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { AlertCircle, CheckCircle2, Loader2, LockKeyhole, Sparkles } from 'lucide-react';
 import type { Form, Answers } from '@/types/form';
-import { EASE_OUT, DURATION_MODAL } from '@/lib/motion';
+import { BrandLockup } from '@/components/BrandLockup';
+import ThemeToggle from '@/components/ThemeToggle';
 
-export default function PublicFormViewer() {
-  const { form_id } = useParams();
+type PublicPoll = Pick<Form, 'id' | 'title' | 'description' | 'questions' | 'response_mode' | 'limit_one_response' | 'status' | 'ai_analysis_enabled'>;
+
+const inputClass = 'min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[var(--text)] placeholder:text-[var(--muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]';
+
+function PublicPollHeader() {
+  return <header className="mb-7 flex items-center justify-between"><BrandLockup markSize={36} /><ThemeToggle /></header>;
+}
+
+export default function PublicPollViewer() {
+  const params = useParams<{ form_id: string }>();
+  const pollId = params.form_id;
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
-  const prefersReducedMotion = useReducedMotion();
-
-  const [form, setForm] = useState<Form | null>(null);
+  const [poll, setPoll] = useState<PublicPoll | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchForm = async () => {
-      if (!form_id) return;
+    let active = true;
+    void fetch(`/api/poll?id=${encodeURIComponent(pollId)}`, { cache: 'no-store' }).then(async (response) => {
+      const result = await response.json() as { poll?: PublicPoll; error?: string };
+      if (!active) return;
+      if (!response.ok || !result.poll) setError(result.error ?? 'This poll could not be found.');
+      else setPoll(result.poll);
+      setLoading(false);
+    }).catch(() => { if (active) { setError('This poll could not be loaded. Check your connection and try again.'); setLoading(false); } });
+    return () => { active = false; };
+  }, [pollId]);
 
-      const { data, error } = await supabase
-        .from('forms')
-        .select('*')
-        .eq('id', form_id)
-        .single();
+  const setAnswer = (id: string, value: string) => setAnswers((current) => ({ ...current, [id]: value }));
+  const requiresSignIn = !!poll && (poll.response_mode !== 'anonymous' || poll.limit_one_response);
 
-      if (error || !data) {
-        setError('Form not found or has been removed.');
-        setIsLoading(false);
+  const submit = async () => {
+    if (!poll) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch('/api/responses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}) },
+        body: JSON.stringify({ form_id: poll.id, answers }),
+      });
+      const payload = await response.json().catch(() => null) as { error?: string } | null;
+      if (!response.ok) {
+        if (response.status === 401) setError('Sign in is required to respond to this poll.');
+        else if (response.status === 409) setError(payload?.error ?? 'You have already responded to this poll.');
+        else setError(payload?.error ?? 'Your response could not be saved. Please try again.');
         return;
       }
-
-      setForm(data as Form);
-      setIsLoading(false);
-    };
-
-    fetchForm();
-  }, [form_id]);
-
-  const handleAnswerChange = (questionId: string, value: string) => {
-    setAnswers((prev) => ({ ...prev, [questionId]: value }));
-  };
-
-  const handleCheckboxChange = (questionId: string, optionText: string, isChecked: boolean) => {
-    setAnswers((prev) => {
-      const currentArray = Array.isArray(prev[questionId]) ? (prev[questionId] as string[]) : [];
-      if (isChecked) {
-        return { ...prev, [questionId]: [...currentArray, optionText] };
-      }
-      return { ...prev, [questionId]: currentArray.filter((item) => item !== optionText) };
-    });
-  };
-
-  const handleSubmit = async () => {
-    if (!form) return;
-
-    const missingRequired = form.questions.filter((q) => {
-      if (!q.required) return false;
-      const answer = answers[q.id];
-      if (Array.isArray(answer)) return answer.length === 0;
-      return !answer || answer === '';
-    });
-
-    if (missingRequired.length > 0) {
-      setError('Please answer all required questions.');
-      return;
+      setSubmitted(true);
+    } catch {
+      setError('A connection issue prevented your response from being saved. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
-
-    if (form.response_mode !== 'anonymous' && !user) {
-      setError('Please sign in to submit this form.');
-      return;
-    }
-
-    setIsSubmitting(true);
-    setError(null);
-
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData.session?.access_token;
-
-    const response = await fetch('/api/responses', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-      body: JSON.stringify({ form_id: form.id, answers }),
-    });
-
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-
-    if (!response.ok) {
-      if (response.status === 401) {
-        setError('Please sign in to submit this form.');
-      } else if (response.status === 409) {
-        setError(payload?.error || 'This form only accepts one response.');
-      } else {
-        setError(payload?.error || 'Failed to submit form. Please try again.');
-      }
-      setIsSubmitting(false);
-      return;
-    }
-
-    setIsSubmitting(false);
-    setIsSubmitted(true);
   };
 
-  const handleSignIn = async () => {
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: `${window.location.origin}/view/${form_id}`,
-      },
-    });
+  const signIn = async () => {
+    await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/view/${pollId}` } });
   };
 
-  const shouldShowAuthModal = !authLoading && !isLoading && form?.response_mode !== 'anonymous' && !user;
+  if (loading || authLoading) return <main id="main-content" className="min-h-svh bg-[var(--canvas)] px-4 py-8"><div className="mx-auto max-w-2xl"><PublicPollHeader /><div role="status" className="grid min-h-[45svh] place-items-center"><Loader2 className="h-7 w-7 animate-spin text-[var(--brand)]" aria-label="Loading poll" /></div></div></main>;
 
-  if (isLoading || authLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-light-bg dark:bg-surface-dark-bg">
-        <Loader2 className="h-8 w-8 animate-spin text-brand-primary" />
-      </div>
-    );
-  }
+  if (!poll) return (
+    <main id="main-content" className="min-h-svh bg-[var(--canvas)] px-4 py-8">
+      <div className="mx-auto max-w-2xl"><PublicPollHeader /><section className="mx-auto max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7 text-center">
+        <AlertCircle className="mx-auto mb-4 h-10 w-10 text-[var(--muted)]" />
+        <h1 className="text-2xl font-semibold text-[var(--text)]">Poll unavailable</h1>
+        <p className="mt-2 text-[var(--muted)]">{error ?? 'This poll could not be found.'}</p>
+        <button className="button-primary mt-6" onClick={() => router.push('/')}>Go to OpinionPoll</button>
+      </section></div>
+    </main>
+  );
 
-  if (error && !form) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-light-bg dark:bg-surface-dark-bg p-4">
-        <div className="max-w-md w-full bg-surface-light-card dark:bg-surface-dark-card rounded-2xl p-8 text-center border border-gray-200 dark:border-white/10">
-          <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-surface-light-text dark:text-surface-dark-text mb-2">
-            Form Not Found
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">{error}</p>
-          <button
-            onClick={() => router.push('/')}
-            className="flex items-center justify-center gap-2 w-full rounded-full bg-brand-primary px-6 py-3 text-sm font-semibold text-surface-dark-text hover:opacity-90 transition-opacity animate-press"
-          >
-            <Home className="h-4 w-4" /> Go to Home
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (poll.status !== 'open') return (
+    <main id="main-content" className="min-h-svh bg-[var(--canvas)] px-4 py-8">
+      <div className="mx-auto max-w-2xl"><PublicPollHeader /><section className="mx-auto max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7 text-center">
+        <LockKeyhole className="mx-auto mb-4 h-10 w-10 text-[var(--brand)]" />
+        <h1 className="text-2xl font-semibold text-[var(--text)]">This poll has ended</h1>
+        <p className="mt-2 text-[var(--muted)]">The organizer is no longer accepting responses.</p>
+      </section></div>
+    </main>
+  );
 
-  if (!form) return null;
-
-  if (isSubmitted) {
-    return (
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: prefersReducedMotion ? 0.15 : 0.3, ease: EASE_OUT }}
-        className="min-h-screen flex items-center justify-center bg-surface-light-bg dark:bg-surface-dark-bg p-4"
-      >
-        <motion.div
-          initial={{ opacity: 0, scale: prefersReducedMotion ? 1 : 0.97 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: prefersReducedMotion ? 0.15 : DURATION_MODAL, ease: EASE_OUT, delay: 0.05 }}
-          className="max-w-md w-full bg-surface-light-card dark:bg-surface-dark-card rounded-2xl p-8 text-center border border-gray-200 dark:border-white/10 shadow-xl"
-        >
-          <CheckCircle2 className="h-16 w-16 text-brand-primary mx-auto mb-6" />
-          <h2 className="text-2xl font-bold text-surface-light-text dark:text-surface-dark-text mb-3">
-            Congratulations!
-          </h2>
-          <p className="text-gray-600 dark:text-gray-400 mb-8">
-            Your form has been successfully submitted. Thank you for your response!
-          </p>
-          <button
-            onClick={() => router.push('/')}
-            className="flex items-center justify-center gap-2 w-full rounded-full bg-brand-primary px-6 py-3 text-sm font-semibold text-surface-dark-text hover:opacity-90 transition-opacity animate-press"
-          >
-            <Home className="h-4 w-4" /> Go to Home Page
-          </button>
-        </motion.div>
-      </motion.div>
-    );
-  }
+  if (submitted) return (
+    <main id="main-content" className="min-h-svh bg-[var(--canvas)] px-4 py-8">
+      <div className="mx-auto max-w-2xl"><PublicPollHeader /><section className="mx-auto max-w-md rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7 text-center">
+        <CheckCircle2 className="mx-auto mb-5 h-12 w-12 text-[var(--brand)]" />
+        <h1 className="text-2xl font-semibold text-[var(--text)]">Thanks for sharing your perspective</h1>
+        <p className="mt-2 text-[var(--muted)]">Your response has been recorded.</p>
+      </section></div>
+    </main>
+  );
 
   return (
-    <div className="min-h-screen bg-surface-light-bg dark:bg-surface-dark-bg py-12 px-4">
-      <Modal open={shouldShowAuthModal} onClose={() => {}} hideClose title="Sign in to continue">
-        <div className="text-center">
-          <div className="h-12 w-12 rounded-full bg-brand-primary/10 flex items-center justify-center mx-auto mb-4">
-            <AlertCircle className="h-6 w-6 text-brand-primary" />
-          </div>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">
-            To fill out this form, your identity will remain secure. Please sign in with your Google account.
-          </p>
-          <button
-            onClick={handleSignIn}
-            className="w-full rounded-full bg-brand-primary px-6 py-3 text-sm font-semibold text-surface-dark-text hover:opacity-90 transition-opacity animate-press"
-          >
-            Sign In with Google
-          </button>
-        </div>
-      </Modal>
+    <main id="main-content" className="min-h-svh bg-[var(--canvas)] px-4 py-8 sm:py-12">
+      <div className="mx-auto max-w-2xl">
+        <PublicPollHeader />
+        <header className="mb-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 sm:p-8">
+          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-[var(--text)] sm:text-4xl">{poll.title}</h1>
+          {poll.description && <p className="mt-4 whitespace-pre-line leading-7 text-[var(--muted)]">{poll.description}</p>}
+          <p className="mt-6 text-sm text-[var(--muted)]">{poll.questions.length} questions{requiresSignIn ? ' · sign-in required' : ' · anonymous responses'}</p>
+        </header>
 
-      <div className={`max-w-3xl mx-auto ${shouldShowAuthModal ? 'blur-sm pointer-events-none select-none' : ''}`}>
-        <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card border-t-4 border-t-brand-primary border border-gray-200 dark:border-white/5 shadow-sm p-8 mb-6">
-          <h1 className="text-3xl font-bold text-surface-light-text dark:text-surface-dark-text mb-3">
-            {form.title}
-          </h1>
-          {form.description && (
-            <p className="text-gray-600 dark:text-gray-400">
-              {form.description}
-            </p>
-          )}
-        </div>
+        {requiresSignIn && !user && <aside className="mb-5 flex flex-col gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div><p className="font-medium text-[var(--text)]">Sign in to respond</p><p className="mt-1 text-sm text-[var(--muted)]">This poll requires sign-in to collect verified responses.</p></div>
+          <button onClick={signIn} className="button-primary shrink-0 px-4">Continue with Google</button>
+        </aside>}
 
-        <div className="space-y-6">
-          {form.questions.map((question, index) => (
-            <div
-              key={question.id}
-              className="rounded-xl bg-surface-light-card dark:bg-surface-dark-card border border-gray-200 dark:border-white/5 shadow-sm p-6"
-            >
-              <div className="mb-4">
-                <h3 className="text-lg font-medium text-surface-light-text dark:text-surface-dark-text">
-                  {index + 1}. {question.title}
-                  {question.required && (
-                    <span className="text-brand-primary ml-1" aria-hidden>*</span>
-                  )}
-                </h3>
-                {question.description && (
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    {question.description}
-                  </p>
-                )}
-              </div>
+        {poll.ai_analysis_enabled && <aside className="mb-5 flex gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)] p-4 text-sm text-[var(--muted)]">
+          <Sparkles aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[var(--brand)]" />
+          <p>The poll owner may ask AI to review typed responses. Only typed answers are included; choices and account details are excluded. AI review is run only when the owner requests it.</p>
+        </aside>}
 
-              {question.type === 'short_text' && (
-                <input
-                  type="text"
-                  value={typeof answers[question.id] === 'string' ? answers[question.id] : ''}
-                  onChange={(e) => handleAnswerChange(question.id, e.target.value)}
-                  placeholder={question.placeholder || 'Your answer'}
-                  className="w-full border-b border-gray-300 dark:border-white/20 bg-transparent py-2 text-surface-light-text dark:text-surface-dark-text focus:outline-none focus:border-brand-primary transition-colors"
-                />
-              )}
-
-              {question.type === 'long_text' && (
-                <textarea
-                  value={typeof answers[question.id] === 'string' ? answers[question.id] : ''}
-                  onChange={(e) => handleAnswerChange(question.id, e.target.value)}
-                  placeholder={question.placeholder || 'Your answer'}
-                  rows={4}
-                  className="w-full border-b border-gray-300 dark:border-white/20 bg-transparent py-2 text-surface-light-text dark:text-surface-dark-text focus:outline-none focus:border-brand-primary transition-colors resize-none"
-                />
-              )}
-
-              {question.type === 'multiple_choice' && (
-                <div className="space-y-3">
-                  {question.options?.map((option) => (
-                    <label
-                      key={option.id}
-                      className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer transition-colors"
-                    >
-                      <input
-                        type="radio"
-                        name={question.id}
-                        value={option.text}
-                        checked={answers[question.id] === option.text}
-                        onChange={(e) => handleAnswerChange(question.id, e.target.value)}
-                        className="h-4 w-4 text-brand-primary border-gray-300 focus:ring-brand-primary"
-                      />
-                      <span className="text-surface-light-text dark:text-surface-dark-text">
-                        {option.text}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-
-              {question.type === 'checkbox' && (
-                <div className="space-y-3">
-                  {question.options?.map((option) => {
-                    const selected = Array.isArray(answers[question.id]) ? (answers[question.id] as string[]) : [];
-                    const isChecked = selected.includes(option.text);
-                    return (
-                      <label
-                        key={option.id}
-                        className="flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-white/5 cursor-pointer transition-colors"
-                      >
-                        <input
-                          type="checkbox"
-                          value={option.text}
-                          checked={isChecked}
-                          onChange={(e) => handleCheckboxChange(question.id, option.text, e.target.checked)}
-                          className="h-4 w-4 rounded border-gray-300 text-brand-primary focus:ring-brand-primary"
-                        />
-                        <span className="text-surface-light-text dark:text-surface-dark-text">
-                          {option.text}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
+        <form onSubmit={(event) => { event.preventDefault(); void submit(); }} className="space-y-4">
+          {poll.questions.map((question, index) => <fieldset key={question.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm sm:p-7">
+            <legend className="sr-only">Question {index + 1}</legend>
+            <div className="mb-5">
+              <p className="text-xs font-medium uppercase tracking-wider text-[var(--muted)]">Question {index + 1}{question.required ? ' · Required' : ''}</p>
+              <h2 className="mt-2 text-lg font-semibold text-[var(--text)]">{question.title}</h2>
+              {question.description && <p className="mt-1 text-sm leading-6 text-[var(--muted)]">{question.description}</p>}
             </div>
-          ))}
-        </div>
-
-        {error && (
-          <div
-            role="alert"
-            className="mt-6 p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 flex items-center gap-3"
-          >
-            <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0" />
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-          </div>
-        )}
-
-        <div className="mt-8 flex justify-end">
-          <button
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="flex items-center gap-2 rounded-full bg-brand-primary px-8 py-3 text-base font-semibold text-surface-dark-text shadow-lg shadow-brand-primary/25 hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed animate-press"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" /> Submitting...
-              </>
-            ) : (
-              'Submit Form'
-            )}
-          </button>
-        </div>
+            {(question.type === 'short_text' || question.type === 'long_text') && (question.type === 'long_text'
+              ? <textarea aria-label={question.title} required={question.required} maxLength={5000} rows={4} value={typeof answers[question.id] === 'string' ? answers[question.id] : ''} onChange={(event) => setAnswer(question.id, event.target.value)} placeholder={question.placeholder || 'Share your answer'} className={`${inputClass} resize-y`} />
+              : <input aria-label={question.title} required={question.required} maxLength={5000} value={typeof answers[question.id] === 'string' ? answers[question.id] : ''} onChange={(event) => setAnswer(question.id, event.target.value)} placeholder={question.placeholder || 'Share your answer'} className={inputClass} />)}
+            {(question.type === 'multiple_choice' || question.type === 'dropdown') && question.type === 'dropdown' && <select aria-label={question.title} required={question.required} value={typeof answers[question.id] === 'string' ? answers[question.id] : ''} onChange={(event) => setAnswer(question.id, event.target.value)} className={inputClass}><option value="">Choose an option</option>{question.options?.map((option) => <option key={option.id} value={option.text}>{option.text}</option>)}</select>}
+            {question.type === 'multiple_choice' && <div className="space-y-2">{question.options?.map((option) => <label key={option.id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3 hover:border-[var(--brand)]"><input type="radio" name={question.id} required={question.required} checked={answers[question.id] === option.text} onChange={() => setAnswer(question.id, option.text)} className="h-4 w-4 accent-[var(--brand)]" /><span className="text-[var(--text)]">{option.text}</span></label>)}</div>}
+            {question.type === 'checkbox' && <div className="space-y-2">{question.options?.map((option) => { const selected = Array.isArray(answers[question.id]) ? answers[question.id] as string[] : []; return <label key={option.id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-[var(--border)] px-4 py-3 hover:border-[var(--brand)]"><input type="checkbox" checked={selected.includes(option.text)} onChange={(event) => setAnswers((current) => ({ ...current, [question.id]: event.target.checked ? [...selected, option.text] : selected.filter((value) => value !== option.text) }))} className="h-4 w-4 rounded accent-[var(--brand)]" /><span className="text-[var(--text)]">{option.text}</span></label>; })}</div>}
+            {question.type === 'rating' && <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={question.title}>{Array.from({ length: (question.max_rating ?? 5) - (question.min_rating ?? 1) + 1 }, (_, i) => i + (question.min_rating ?? 1)).map((rating) => <label key={rating} className="cursor-pointer"><input className="peer sr-only" type="radio" name={question.id} required={question.required} value={rating} checked={answers[question.id] === String(rating)} onChange={() => setAnswer(question.id, String(rating))} /><span className="grid min-h-11 min-w-11 place-items-center rounded-xl border border-[var(--border)] px-3 text-sm font-medium text-[var(--text)] peer-checked:border-[var(--brand)] peer-checked:bg-[var(--brand)] peer-checked:text-[var(--on-brand)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">{rating}</span></label>)}</div>}
+          </fieldset>)}
+        {error && <div role="alert" className="notice-error mt-5 rounded-xl p-4 text-sm">{error}</div>}
+        <div className="mt-6 flex justify-end"><button type="submit" disabled={submitting || (requiresSignIn && !user)} className="button-primary">{submitting ? 'Sending response…' : 'Submit response'}</button></div>
+        </form>
+        <p className="mt-5 text-center text-xs text-[var(--muted)]">Powered by OpinionPoll</p>
       </div>
-    </div>
+    </main>
   );
 }

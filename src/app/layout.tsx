@@ -1,8 +1,7 @@
 import './globals.css';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
-import ShutterLoader from '@/components/ShutterLoader';
 import type { Metadata, Viewport } from 'next';
 
 const inter = Inter({
@@ -11,20 +10,20 @@ const inter = Inter({
   display: 'swap',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  variable: '--font-mono',
-  display: 'swap',
-});
-
 export const metadata: Metadata = {
-  title: 'opinionPoll | AI-Enhanced Forms & Surveys',
-  description: 'The secure, AI-enhanced platform for creating polls, surveys, and interviews. Collect structured responses and gain deep insights effortlessly.',
-  keywords: ['forms', 'surveys', 'polls', 'AI', 'opinionPoll', 'data collection'],
+  metadataBase: new URL('https://opinionpoll.pk'),
+  title: 'OpinionPoll — Make better decisions together',
+  description: 'Free opinion polls for teams, companies, and organizations. Ask clearly, collect perspectives, and learn from the results.',
+  keywords: ['opinion polls', 'organizational surveys', 'team feedback', 'community insights', 'OpinionPoll'],
   authors: [{ name: 'opinionPoll' }],
+  icons: {
+    icon: '/brand/opinionpoll-mark.png',
+    shortcut: '/brand/opinionpoll-mark.png',
+    apple: '/brand/opinionpoll-mark.png',
+  },
   openGraph: {
-    title: 'opinionPoll | AI-Enhanced Forms & Surveys',
-    description: 'Create polls',
+    title: 'OpinionPoll — Make better decisions together',
+    description: 'Free opinion polls for teams, companies, and organizations.',
     url: 'https://opinionpoll.pk',
     siteName: 'opinionPoll',
     locale: 'en_US',
@@ -33,7 +32,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#3FAF78',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f6f8f6' },
+    { media: '(prefers-color-scheme: dark)', color: '#111713' },
+  ],
 };
 
 export default function RootLayout({
@@ -43,12 +45,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`min-h-screen ${inter.variable} ${jetbrainsMono.variable}`}>
+      <body className={`min-h-screen ${inter.variable}`}>
+        <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[var(--surface)] focus:px-4 focus:py-3 focus:font-semibold focus:text-[var(--ink)]">Skip to main content</a>
         <ThemeProvider>
           <AuthProvider>
-            <ShutterLoader>
-              {children}
-            </ShutterLoader>
+            {children}
           </AuthProvider>
         </ThemeProvider>
       </body>

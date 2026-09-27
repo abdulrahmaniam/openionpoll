@@ -1,12 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { Trash2, GripVertical, Plus, X, AlignLeft, ChevronDown, Check } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import type { Question, QuestionOption } from '@/types/form';
+import { Plus, Trash2, X } from 'lucide-react';
+import type { Question, QuestionOption, QuestionType } from '@/types/form';
 import { QUESTION_TYPES } from '@/types/form';
-import { cn } from '@/lib/cn';
-import { EASE_OUT, DURATION_POPOVER } from '@/lib/motion';
 
 interface QuestionCardProps {
   question: Question;
@@ -15,223 +11,78 @@ interface QuestionCardProps {
   onDelete: (id: string) => void;
 }
 
+const CHOICE_TYPES = new Set<QuestionType>(['multiple_choice', 'checkbox', 'dropdown']);
+
 export default function QuestionCard({ question, index, onUpdate, onDelete }: QuestionCardProps) {
-  const [isTypeMenuOpen, setIsTypeMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setIsTypeMenuOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const addOption = () => {
-    const newOption: QuestionOption = {
-      id: crypto.randomUUID(),
-      text: `Option ${question.options?.length ? question.options.length + 1 : 1}`,
-    };
-    onUpdate(question.id, 'options', [...(question.options || []), newOption]);
+  const changeType = (type: QuestionType) => {
+    onUpdate(question.id, 'type', type);
   };
 
   const updateOption = (optionId: string, text: string) => {
-    const updatedOptions = question.options?.map((opt) =>
-      opt.id === optionId ? { ...opt, text } : opt
-    );
-    onUpdate(question.id, 'options', updatedOptions);
+    onUpdate(question.id, 'options', question.options?.map((option) => option.id === optionId ? { ...option, text } : option));
   };
 
   const deleteOption = (optionId: string) => {
-    const updatedOptions = question.options?.filter((opt) => opt.id !== optionId);
-    onUpdate(question.id, 'options', updatedOptions);
+    onUpdate(question.id, 'options', question.options?.filter((option) => option.id !== optionId));
   };
 
-  const currentTypeLabel = QUESTION_TYPES.find((t) => t.value === question.type)?.label || 'Short Answer';
-  const showOptions = question.type === 'multiple_choice' || question.type === 'checkbox';
+  const addOption = () => {
+    const next: QuestionOption = { id: crypto.randomUUID(), text: `Option ${question.options?.length ? question.options.length + 1 : 1}` };
+    onUpdate(question.id, 'options', [...(question.options ?? []), next]);
+  };
+
+  const label = QUESTION_TYPES.find((type) => type.value === question.type)?.label ?? 'Short answer';
 
   return (
-    <div className="group rounded-xl bg-surface-light-card dark:bg-surface-dark-card border border-gray-200 dark:border-white/5 shadow-sm hover:shadow-md transition-shadow duration-200">
-      <div className="h-1 w-full bg-brand-primary rounded-t-xl" />
-
-      <div className="p-6">
-        <div className="flex items-start gap-4 mb-2">
-          <GripVertical
-            className="h-5 w-5 text-gray-300 dark:text-gray-600 mt-1.5 cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-            aria-hidden
-          />
-
-          <input
-            type="text"
-            value={question.title}
-            onChange={(e) => onUpdate(question.id, 'title', e.target.value)}
-            placeholder={`Question ${index + 1}`}
-            className="flex-1 text-xl font-medium text-surface-light-text dark:text-surface-dark-text bg-transparent border-none focus:outline-none focus:ring-0 placeholder-gray-300 dark:placeholder-gray-600"
-          />
-
-          <button
-            onClick={() => onDelete(question.id)}
-            aria-label="Delete question"
-            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-full transition-colors opacity-0 group-hover:opacity-100 flex-shrink-0"
-          >
-            <Trash2 className="h-5 w-5" />
-          </button>
+    <article className="surface rounded-xl p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <span aria-hidden className="mt-2 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-[var(--surface-subtle)] text-xs font-semibold text-muted">{index + 1}</span>
+        <div className="min-w-0 flex-1">
+          <label htmlFor={`question-title-${question.id}`} className="sr-only">Question {index + 1} title</label>
+          <input id={`question-title-${question.id}`} type="text" value={question.title} onChange={(event) => onUpdate(question.id, 'title', event.target.value)} placeholder="Write your question" maxLength={500} className="w-full border-0 border-b border-transparent bg-transparent px-0 py-1 text-lg font-semibold leading-7 text-[var(--ink)] placeholder:text-muted/80 focus:border-[var(--brand)] focus:outline-none focus:ring-0" />
+          <label htmlFor={`question-description-${question.id}`} className="sr-only">Question {index + 1} description (optional)</label>
+          <input id={`question-description-${question.id}`} type="text" value={question.description ?? ''} onChange={(event) => onUpdate(question.id, 'description', event.target.value)} placeholder="Add a short description (optional)" maxLength={500} className="mt-2 w-full border-0 bg-transparent px-0 py-1 text-sm text-muted placeholder:text-muted/80 focus:outline-none focus:ring-0" />
         </div>
-
-        <div className="flex items-center gap-4 mb-6 pl-9">
-          <AlignLeft className="h-4 w-4 text-gray-400 dark:text-gray-500 flex-shrink-0" aria-hidden />
-          <input
-            type="text"
-            value={question.description || ''}
-            onChange={(e) => onUpdate(question.id, 'description', e.target.value)}
-            placeholder="Description (optional)"
-            className="flex-1 text-sm text-muted-light dark:text-muted-dark bg-transparent border-none focus:outline-none focus:ring-0 placeholder-gray-400 dark:placeholder-gray-600"
-          />
-        </div>
-
-        <div className="h-px w-full bg-gray-100 dark:bg-white/5 mb-6" />
-
-        <div className="flex items-center justify-between mb-6 pl-9">
-          <div className="relative" ref={menuRef}>
-            <button
-              type="button"
-              onClick={() => setIsTypeMenuOpen(!isTypeMenuOpen)}
-              aria-haspopup="listbox"
-              aria-expanded={isTypeMenuOpen}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/10 bg-surface-light-card dark:bg-surface-dark-card text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary/20"
-            >
-              {currentTypeLabel}
-              <ChevronDown
-                className={cn(
-                  'h-4 w-4 transition-transform duration-200 motion-reduce:transition-none',
-                  isTypeMenuOpen && 'rotate-180'
-                )}
-              />
-            </button>
-
-            <AnimatePresence>
-              {isTypeMenuOpen && (
-                <motion.div
-                  role="listbox"
-                  initial={{ opacity: 0, scale: 0.95, y: -8 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: -8 }}
-                  transition={{ duration: DURATION_POPOVER, ease: EASE_OUT }}
-                  style={{ transformOrigin: 'top left' }}
-                  className="absolute top-full left-0 mt-2 w-48 rounded-xl border border-gray-200 dark:border-white/10 bg-surface-light-card dark:bg-surface-dark-card shadow-xl overflow-hidden z-50"
-                >
-                  <div className="py-1">
-                    {QUESTION_TYPES.map((type) => {
-                      const isActive = question.type === type.value;
-                      return (
-                        <button
-                          key={type.value}
-                          type="button"
-                          role="option"
-                          aria-selected={isActive}
-                          onClick={() => {
-                            onUpdate(question.id, 'type', type.value);
-                            setIsTypeMenuOpen(false);
-                          }}
-                          className={cn(
-                            'w-full flex items-center justify-between px-4 py-2.5 text-sm transition-colors',
-                            isActive
-                              ? 'bg-brand-primary/10 text-brand-primary font-medium'
-                              : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10'
-                          )}
-                        >
-                          {type.label}
-                          {isActive && <Check className="h-4 w-4" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          <label className="flex items-center gap-3 cursor-pointer select-none">
-            <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Required</span>
-            <div className="relative">
-              <input
-                type="checkbox"
-                checked={question.required}
-                onChange={(e) => onUpdate(question.id, 'required', e.target.checked)}
-                className="sr-only peer"
-              />
-              <div className="w-11 h-6 bg-gray-200 dark:bg-gray-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-primary"></div>
-            </div>
-          </label>
-        </div>
-
-        <div className="pl-9 space-y-3">
-          {(question.type === 'short_text' || question.type === 'long_text') && (
-            <input
-              type="text"
-              value={question.placeholder || ''}
-              onChange={(e) => onUpdate(question.id, 'placeholder', e.target.value)}
-              placeholder="Type placeholder text for respondents (e.g., 'Enter your full name')"
-              className="w-full text-sm text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-black/20 border border-gray-200 dark:border-white/10 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus:border-brand-primary transition-colors mb-3"
-            />
-          )}
-
-          {question.type === 'short_text' && (
-            <input
-              type="text"
-              placeholder={question.placeholder || 'Short answer text'}
-              disabled
-              className="w-full border-b border-gray-300 dark:border-white/20 bg-transparent py-2 text-sm text-gray-400 dark:text-gray-500 focus:outline-none cursor-not-allowed italic"
-            />
-          )}
-
-          {question.type === 'long_text' && (
-            <div className="w-full border-b border-gray-300 dark:border-white/20 pb-2">
-              <p className="text-sm text-gray-400 dark:text-gray-500 cursor-not-allowed italic">
-                {question.placeholder || 'Long answer text'}
-              </p>
-            </div>
-          )}
-
-          {showOptions && (
-            <div className="space-y-3">
-              {question.options?.map((option, idx) => (
-                <div key={option.id} className="flex items-center gap-3 group/opt">
-                  <div
-                    className={cn(
-                      'h-5 w-5 border-2 border-gray-300 dark:border-gray-600 flex-shrink-0',
-                      question.type === 'checkbox' ? 'rounded' : 'rounded-full'
-                    )}
-                    aria-hidden
-                  />
-                  <input
-                    type="text"
-                    value={option.text}
-                    onChange={(e) => updateOption(option.id, e.target.value)}
-                    className="flex-1 bg-transparent text-sm text-surface-light-text dark:text-surface-dark-text focus:outline-none py-1"
-                    placeholder={`Option ${idx + 1}`}
-                  />
-                  <button
-                    onClick={() => deleteOption(option.id)}
-                    aria-label={`Delete option ${idx + 1}`}
-                    className="opacity-0 group-hover/opt:opacity-100 p-1 text-gray-400 hover:text-red-500 transition-colors"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
-              <button
-                onClick={addOption}
-                className="flex items-center gap-2 text-sm text-brand-primary hover:text-brand-primary/80 font-medium transition-colors pt-2"
-              >
-                <Plus className="h-4 w-4" /> Add option
-              </button>
-            </div>
-          )}
-        </div>
+        <button type="button" onClick={() => onDelete(question.id)} aria-label={`Delete question ${index + 1}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-muted hover:bg-red-500/10 hover:text-[var(--danger)]"><Trash2 aria-hidden className="h-4 w-4" /></button>
       </div>
-    </div>
+
+      <div className="mt-5 flex flex-col gap-3 border-t border-[var(--line)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <span className="sr-only">Question {index + 1} response type</span>
+          <select value={question.type} onChange={(event) => changeType(event.target.value as QuestionType)} className="field min-h-10 w-auto min-w-40 py-2 text-sm">
+            {QUESTION_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+          </select>
+        </label>
+        <label className="flex min-h-10 items-center gap-3 text-sm text-muted">
+          Required
+          <input type="checkbox" checked={question.required} onChange={(event) => onUpdate(question.id, 'required', event.target.checked)} className="h-4 w-4 accent-[var(--brand)]" />
+        </label>
+      </div>
+
+      <div className="ml-10 mt-4 space-y-2 sm:ml-10">
+        {(question.type === 'short_text' || question.type === 'long_text') && (
+          <>
+            <label htmlFor={`question-placeholder-${question.id}`} className="field-label text-xs text-muted">Answer hint</label>
+            <input id={`question-placeholder-${question.id}`} type="text" value={question.placeholder ?? ''} onChange={(event) => onUpdate(question.id, 'placeholder', event.target.value)} placeholder="Optional hint for respondents" maxLength={180} className="field min-h-10 text-sm" />
+            <div aria-hidden className="rounded-md border border-dashed border-[var(--line)] px-3 py-3 text-sm text-muted">{question.placeholder || (question.type === 'long_text' ? 'Long answer' : 'Short answer')}</div>
+          </>
+        )}
+
+        {CHOICE_TYPES.has(question.type) && (
+          <div className="space-y-2">
+            {question.options?.map((option, optionIndex) => <div key={option.id} className="flex items-center gap-2">
+              <span aria-hidden className={`h-4 w-4 shrink-0 border border-[var(--muted)] ${question.type === 'checkbox' ? 'rounded-[4px]' : 'rounded-full'}`} />
+              <label htmlFor={`question-option-${option.id}`} className="sr-only">Question {index + 1}, option {optionIndex + 1}</label>
+              <input id={`question-option-${option.id}`} type="text" value={option.text} onChange={(event) => updateOption(option.id, event.target.value)} maxLength={180} placeholder={`Option ${optionIndex + 1}`} className="field min-h-10 border-transparent bg-[var(--surface-subtle)] text-sm" />
+              <button type="button" onClick={() => deleteOption(option.id)} aria-label={`Delete option ${optionIndex + 1}`} disabled={(question.options?.length ?? 0) <= 2} className="grid h-9 w-9 shrink-0 place-items-center rounded-md text-muted hover:bg-red-500/10 hover:text-[var(--danger)] disabled:cursor-not-allowed disabled:opacity-40"><X aria-hidden className="h-4 w-4" /></button>
+            </div>)}
+            <button type="button" onClick={addOption} disabled={(question.options?.length ?? 0) >= 20} className="inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-sm font-medium text-[var(--brand-strong)] hover:bg-[var(--brand-soft)] disabled:opacity-50"><Plus aria-hidden className="h-4 w-4" /> Add option</button>
+          </div>
+        )}
+
+        {question.type === 'rating' && <div><p className="mb-2 text-xs font-medium text-muted">1 = lowest · 5 = highest</p><div aria-hidden className="flex gap-2">{[1, 2, 3, 4, 5].map((value) => <span key={value} className="grid h-9 w-9 place-items-center rounded-md border border-[var(--line)] text-sm text-muted">{value}</span>)}</div></div>}
+      </div>
+      <p className="sr-only">Question type: {label}.</p>
+    </article>
   );
 }

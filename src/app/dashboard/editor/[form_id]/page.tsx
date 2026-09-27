@@ -1,260 +1,239 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import { ArrowLeft, BarChart3, Check, CircleAlert, CirclePlus, LoaderCircle, Save, Send, Settings2, Sparkles, XCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
-import ProtectedRoute from '@/components/ProtectedRoute';
 import QuestionCard from '@/components/QuestionCard';
 import PublishModal from '@/components/modals/PublishModal';
 import SettingsModal, { type FormSettings } from '@/components/modals/SettingsModal';
-import AiModal from '@/components/modals/AiModal';
-import { Sparkles, Send, BarChart3, Settings, Home, Loader2, Plus, Save, Check } from 'lucide-react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import type { Question, Form } from '@/types/form';
+import AiCreatorModal, { type GeneratedPoll } from '@/components/modals/AiCreatorModal';
+import type { Form, Question, QuestionType } from '@/types/form';
 import { validateQuestions } from '@/lib/validation';
-import { EASE_OUT, STAGGER_DELAY } from '@/lib/motion';
+import { cn } from '@/lib/cn';
+
+const CHOICE_TYPES = new Set<QuestionType>(['multiple_choice', 'checkbox', 'dropdown']);
 
 export default function EditorPage() {
-  const { form_id } = useParams();
+  const { form_id } = useParams<{ form_id: string }>();
   const { user } = useAuth();
+  const { workspaces } = useWorkspace();
   const router = useRouter();
-  const prefersReducedMotion = useReducedMotion();
-
   const [form, setForm] = useState<Form | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [formData, setFormData] = useState({ title: '', description: '' });
-  const [formSettings, setFormSettings] = useState<FormSettings>({
-    response_mode: 'anonymous',
-    limit_one_response: false,
-  });
-
+  const [settings, setSettings] = useState<FormSettings>({ response_mode: 'anonymous', limit_one_response: false, ai_analysis_enabled: false });
+  const [status, setStatus] = useState<Form['status']>('draft');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
   const [showSaved, setShowSaved] = useState(false);
-
-  const [isPublishOpen, setIsPublishOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isAiOpen, setIsAiOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showShare, setShowShare] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showAiCreator, setShowAiCreator] = useState(false);
 
   useEffect(() => {
-    const fetchForm = async () => {
+    let active = true;
+    const fetchPoll = async () => {
       if (!user || !form_id) return;
-
-      const { data, error } = await supabase
-        .from('forms')
-        .select('*')
-        .eq('id', form_id)
-        .eq('user_id', user.id)
-        .single();
-
-      if (error) {
-        console.error('Error fetching form:', error);
-        router.push('/dashboard');
+      const { data, error: fetchError } = await supabase.from('forms').select('*').eq('id', form_id).maybeSingle();
+      if (!active) return;
+      if (fetchError || !data) {
+        setError('This poll could not be opened. It may have been removed or you may not have workspace access.');
+        setIsLoading(false);
         return;
       }
-
-      setForm(data as Form);
-      setFormData({ title: data.title || '', description: data.description || '' });
-      setFormSettings({
-        response_mode: data.response_mode || 'anonymous',
-        limit_one_response: data.limit_one_response || false,
+      const loaded = data as Form;
+      setForm(loaded);
+      setFormData({ title: loaded.title ?? '', description: loaded.description ?? '' });
+      setSettings({
+        response_mode: loaded.response_mode ?? 'anonymous',
+        limit_one_response: loaded.limit_one_response ?? false,
+        ai_analysis_enabled: loaded.ai_analysis_enabled ?? false,
       });
-      setQuestions(data.questions || []);
+      setStatus(loaded.status ?? 'draft');
+      setQuestions(loaded.questions ?? []);
       setIsLoading(false);
     };
+    void fetchPoll();
+    return () => { active = false; };
+  }, [form_id, user]);
 
-    fetchForm();
-  }, [user, form_id, router]);
-
-  const addQuestion = () => {
-    const newQuestion: Question = {
-      id: crypto.randomUUID(),
-      type: 'short_text',
-      title: '',
-      description: '',
-      placeholder: '',
-      required: false,
-      options: [],
+  useEffect(() => {
+    if (!isDirty) return;
+    const warnBeforeClose = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
+    const warnBeforeNavigation = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const link = target?.closest('a[href]') as HTMLAnchorElement | null;
+      if (!link || link.target === '_blank' || link.origin !== window.location.origin) return;
+      if (!window.confirm('You have unsaved changes. Leave this poll without saving?')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
     };
-    setQuestions([...questions, newQuestion]);
-  };
+    window.addEventListener('beforeunload', warnBeforeClose);
+    document.addEventListener('click', warnBeforeNavigation, true);
+    return () => {
+      window.removeEventListener('beforeunload', warnBeforeClose);
+      document.removeEventListener('click', warnBeforeNavigation, true);
+    };
+  }, [isDirty]);
 
   const updateQuestion = (id: string, field: keyof Question, value: unknown) => {
-    setQuestions(questions.map((q) => (q.id === id ? ({ ...q, [field]: value } as Question) : q)));
+    setQuestions((current) => current.map((question) => {
+      if (question.id !== id) return question;
+      if (field === 'type') {
+        const type = value as QuestionType;
+        return {
+          ...question,
+          type,
+          options: CHOICE_TYPES.has(type) && !question.options?.length
+            ? [1, 2, 3].map((number) => ({ id: crypto.randomUUID(), text: `Option ${number}` }))
+            : question.options,
+          ...(type === 'rating' ? { min_rating: 1, max_rating: 5 } : {}),
+        };
+      }
+      return { ...question, [field]: value } as Question;
+    }));
+    setIsDirty(true);
+  };
+
+  const addQuestion = () => {
+    setQuestions((current) => [...current, {
+      id: crypto.randomUUID(), type: 'short_text', title: '', description: '', placeholder: '', required: false, options: [],
+    }]);
+    setIsDirty(true);
   };
 
   const deleteQuestion = (id: string) => {
-    setQuestions(questions.filter((q) => q.id !== id));
+    setQuestions((current) => current.filter((question) => question.id !== id));
+    setIsDirty(true);
   };
 
-  const persistForm = async (overrides?: { settings?: FormSettings }) => {
-    if (!user || !form_id) return;
-
-    const settings = overrides?.settings ?? formSettings;
+  const savePoll = useCallback(async (nextStatus = status, nextSettings = settings) => {
+    if (!user || !form_id || !form) return false;
     if (!validateQuestions(questions)) {
-      console.error('Form contains invalid questions; not saving.');
+      setError('Review your questions and options before saving.');
+      return false;
+    }
+    setIsSaving(true);
+    setShowSaved(false);
+    setError(null);
+    const { error: saveError } = await supabase.from('forms').update({
+      title: formData.title.trim() || 'Untitled poll',
+      description: formData.description,
+      response_mode: nextSettings.response_mode,
+      limit_one_response: nextSettings.limit_one_response,
+      ai_analysis_enabled: nextSettings.ai_analysis_enabled,
+      questions,
+      status: nextStatus,
+    }).eq('id', form_id);
+
+    if (saveError) {
+      console.error('Poll save failed:', saveError);
+      setError('Your changes could not be saved. Check your connection and try again.');
+      setIsSaving(false);
+      return false;
+    }
+
+    setStatus(nextStatus);
+    setSettings(nextSettings);
+    setForm((current) => current ? { ...current, ...formData, ...nextSettings, questions, status: nextStatus } : current);
+    setIsDirty(false);
+    setShowSaved(true);
+    window.setTimeout(() => setShowSaved(false), 2400);
+    setIsSaving(false);
+    return true;
+  }, [form, formData, form_id, questions, settings, status, user]);
+
+  const publishPoll = async () => {
+    const hasRequiredDetails = formData.title.trim().length > 0
+      && questions.length > 0
+      && questions.every((question) => question.title.trim().length > 0)
+      && questions.every((question) => !CHOICE_TYPES.has(question.type) || (question.options?.filter((option) => option.text.trim()).length ?? 0) >= 2);
+    if (!hasRequiredDetails) {
+      setError('Add a title, at least one question, and two non-empty options for each choice question before publishing.');
       return;
     }
-
-    setIsSaving(true);
-    const { error } = await supabase
-      .from('forms')
-      .update({
-        title: formData.title,
-        description: formData.description,
-        response_mode: settings.response_mode,
-        limit_one_response: settings.limit_one_response,
-        questions,
-      })
-      .eq('id', form_id)
-      .eq('user_id', user.id);
-
-    if (error) {
-      console.error('Error saving form:', error);
-    } else {
-      setShowSaved(true);
-      window.setTimeout(() => setShowSaved(false), 2000);
-    }
-    setIsSaving(false);
+    const saved = await savePoll('open');
+    if (saved) setShowShare(true);
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-surface-light-bg dark:bg-surface-dark-bg">
-        <Loader2 className="h-8 w-8 animate-spin text-brand-primary" />
-      </div>
-    );
-  }
+  const closePoll = async () => {
+    if (!window.confirm('End this poll now? Respondents will no longer be able to submit answers.')) return;
+    await savePoll('closed');
+  };
 
-  if (!form) return null;
+  const addGeneratedPoll = async (draft: GeneratedPoll) => {
+    if (!user || !form) throw new Error('Your session has ended. Sign in and try again.');
+    const { data, error: createError } = await supabase.from('forms').insert({
+      user_id: user.id,
+      workspace_id: form.workspace_id,
+      title: draft.title,
+      description: draft.description,
+      response_mode: 'anonymous',
+      limit_one_response: false,
+      questions: draft.questions,
+      status: 'draft',
+      ai_analysis_enabled: false,
+    }).select('id').single();
+    if (createError || !data) throw new Error('The AI draft could not be saved to this workspace. Try again.');
+    router.push(`/dashboard/editor/${data.id}`);
+  };
+
+  const questionCount = questions.length;
+  const statusLabel = status === 'open' ? 'Open to responses' : status === 'closed' ? 'Ended' : 'Draft';
+  const shareLabel = useMemo(() => status === 'open' ? 'Share poll' : status === 'closed' ? 'Reopen poll' : 'Publish poll', [status]);
+  const pollWorkspace = form ? workspaces.find((workspace) => workspace.id === form.workspace_id) : null;
+  const canManageAi = !!form && !!user && (user.id === form.user_id || ['owner', 'admin'].includes(pollWorkspace?.role ?? ''));
+
+  if (isLoading) return <div className="flex min-h-[60vh] items-center justify-center"><LoaderCircle aria-label="Loading poll" className="h-6 w-6 animate-spin text-[var(--brand)]" /></div>;
+  if (!form) return <div className="mx-auto max-w-xl py-16 text-center"><CircleAlert aria-hidden className="mx-auto h-8 w-8 text-amber-600" /><h1 className="mt-4 text-xl font-semibold">Poll unavailable</h1><p role="alert" className="mt-2 text-sm text-muted">{error}</p><Link className="button-secondary mt-6" href="/dashboard">Back to polls</Link></div>;
 
   return (
-    <ProtectedRoute>
-      <div className="min-h-screen bg-surface-light-bg dark:bg-surface-dark-bg pb-20">
-        <nav className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-white/80 dark:bg-surface-dark-card/80 backdrop-blur-xl border-b border-gray-200 dark:border-white/10">
-          <div className="flex items-center gap-4">
-            <Link
-              href="/"
-              aria-label="Go home"
-              className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 dark:text-gray-400 transition-colors"
-            >
-              <Home className="h-5 w-5" />
-            </Link>
-            <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden sm:block truncate max-w-[200px]">
-              {formData.title || 'Untitled Form'}
-            </h2>
-          </div>
+    <div className="mx-auto max-w-3xl">
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Link href="/dashboard" className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-muted hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"><ArrowLeft aria-hidden className="h-4 w-4" /> All polls</Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={cn('rounded-full px-3 py-1.5 text-xs font-semibold', status === 'open' ? 'bg-[var(--brand-soft)] text-[var(--brand-strong)]' : status === 'closed' ? 'bg-[var(--surface-subtle)] text-[var(--muted)]' : 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200')}>{statusLabel}</span>
+          <Link href={`/dashboard/responses/${form_id}`} className="button-secondary min-h-10 px-3 text-sm"><BarChart3 aria-hidden className="h-4 w-4" /><span className="hidden sm:inline">Results</span></Link>
+          <button type="button" onClick={() => setShowSettings(true)} className="button-secondary min-h-10 px-3 text-sm"><Settings2 aria-hidden className="h-4 w-4" /><span className="hidden sm:inline">Settings</span></button>
+          <button type="button" onClick={() => setShowAiCreator(true)} className="button-secondary min-h-10 px-3 text-sm"><Sparkles aria-hidden className="h-4 w-4 text-[var(--brand)]" /><span className="hidden sm:inline">AI draft</span></button>
+          <button type="button" onClick={() => status === 'open' ? setShowShare(true) : void publishPoll()} disabled={isSaving} className="button-primary min-h-10 px-3 text-sm disabled:opacity-60"><Send aria-hidden className="h-4 w-4" />{shareLabel}</button>
+        </div>
+      </header>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setIsAiOpen(true)}
-              className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-            >
-              <Sparkles className="h-4 w-4 text-brand-primary" /> AI Form
-            </button>
-            <button
-              onClick={() => setIsPublishOpen(true)}
-              className="flex items-center gap-2 rounded-full bg-brand-primary px-4 py-2 text-sm font-semibold text-surface-dark-text hover:opacity-90 transition-opacity animate-press"
-            >
-              <Send className="h-4 w-4" /> Publish
-            </button>
-            <Link
-              href={`/dashboard/responses/${form_id}`}
-              aria-label="View responses"
-              className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 dark:text-gray-400 transition-colors"
-            >
-              <BarChart3 className="h-5 w-5" />
-            </Link>
-            <button
-              onClick={() => setIsSettingsOpen(true)}
-              aria-label="Form settings"
-              className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 dark:text-gray-400 transition-colors"
-            >
-              <Settings className="h-5 w-5" />
-            </button>
-          </div>
-        </nav>
-
-        <main className="max-w-3xl mx-auto px-4 py-8 space-y-6">
-          <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card border-t-4 border-t-brand-primary border border-gray-200 dark:border-white/5 shadow-sm p-6">
-            <input
-              type="text"
-              value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              placeholder="Untitled Form"
-              className="w-full text-3xl font-bold text-surface-light-text dark:text-surface-dark-text bg-transparent border-none focus:outline-none focus:ring-0 placeholder-gray-300 dark:placeholder-gray-600 mb-3"
-            />
-            <textarea
-              value={formData.description}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Form description"
-              className="w-full text-sm text-muted-light dark:text-muted-dark bg-transparent border-none focus:outline-none focus:ring-0 resize-none placeholder-gray-300 dark:placeholder-gray-600"
-              rows={2}
-            />
-          </div>
-
-          <AnimatePresence initial={false}>
-            {questions.map((q, index) => (
-              <motion.div
-                key={q.id}
-                initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: prefersReducedMotion ? 0 : -8, scale: prefersReducedMotion ? 1 : 0.98 }}
-                transition={{
-                  duration: 0.3,
-                  ease: EASE_OUT,
-                  delay: prefersReducedMotion ? 0 : Math.min(index * STAGGER_DELAY, 0.4),
-                }}
-              >
-                <QuestionCard
-                  question={q}
-                  index={index}
-                  onUpdate={updateQuestion}
-                  onDelete={deleteQuestion}
-                />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-
-          <button
-            onClick={addQuestion}
-            className="w-full rounded-2xl border-2 border-dashed border-gray-300 dark:border-gray-700 p-5 flex items-center justify-center gap-2 text-gray-500 dark:text-gray-400 hover:border-brand-primary hover:text-brand-primary hover:bg-brand-primary/5 dark:hover:bg-brand-primary/10 transition-colors animate-press"
-          >
-            <Plus className="h-5 w-5" />
-            <span className="font-medium">Add Question</span>
-          </button>
-
-          <button
-            onClick={() => persistForm()}
-            disabled={isSaving}
-            className="fixed bottom-8 right-8 flex items-center gap-2 rounded-full bg-surface-light-text dark:bg-white px-6 py-3 text-sm font-semibold text-white dark:text-surface-dark-text shadow-xl animate-press disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {showSaved ? (
-              <>
-                <Check className="h-4 w-4" /> Saved!
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4" /> {isSaving ? 'Saving...' : 'Save Changes'}
-              </>
-            )}
-          </button>
-        </main>
-
-        <PublishModal open={isPublishOpen} onClose={() => setIsPublishOpen(false)} formId={String(form_id)} />
-        <SettingsModal
-          open={isSettingsOpen}
-          onClose={() => setIsSettingsOpen(false)}
-          settings={formSettings}
-          onSave={(settings) => {
-            setFormSettings(settings);
-            persistForm({ settings });
-          }}
-        />
-        <AiModal open={isAiOpen} onClose={() => setIsAiOpen(false)} />
+      <div className="surface rounded-xl p-5 sm:p-7">
+        <label htmlFor="poll-title" className="sr-only">Poll title</label>
+        <input id="poll-title" value={formData.title} onChange={(event) => { setFormData((current) => ({ ...current, title: event.target.value })); setIsDirty(true); }} placeholder="Untitled poll" maxLength={180} className="w-full border-0 bg-transparent px-0 text-3xl font-bold leading-tight tracking-[-.035em] text-[var(--ink)] placeholder:text-muted/80 focus:outline-none focus:ring-0 sm:text-4xl" />
+        <label htmlFor="poll-description" className="sr-only">Poll description</label>
+        <textarea id="poll-description" value={formData.description} onChange={(event) => { setFormData((current) => ({ ...current, description: event.target.value })); setIsDirty(true); }} placeholder="Add a short description for participants" maxLength={700} rows={2} className="mt-3 w-full resize-y border-0 bg-transparent px-0 text-sm leading-6 text-muted placeholder:text-muted/80 focus:outline-none focus:ring-0" />
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-4 text-sm text-muted">
+          <span>{questionCount} {questionCount === 1 ? 'question' : 'questions'}</span>
+          <span aria-live="polite" className="inline-flex items-center gap-1.5">{isSaving ? <><LoaderCircle aria-hidden className="h-4 w-4 animate-spin" /> Saving…</> : showSaved ? <><Check aria-hidden className="h-4 w-4 text-[var(--brand)]" /> All changes saved</> : isDirty ? 'Unsaved changes' : 'Saved'}</span>
+        </div>
       </div>
-    </ProtectedRoute>
+
+      {error && <p role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]"><XCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
+
+      <section aria-label="Poll questions" className="mt-5 space-y-3">
+        {questions.length ? questions.map((question, index) => <QuestionCard key={question.id} question={question} index={index} onUpdate={updateQuestion} onDelete={deleteQuestion} />) : <div className="surface rounded-xl px-5 py-10 text-center"><p className="font-semibold">Add your first question</p><p className="mt-1 text-sm text-muted">Short answers, choices, dropdowns, and rating scales are ready to use.</p></div>}
+      </section>
+
+      <button type="button" onClick={addQuestion} className="button-secondary mt-4 min-h-12 w-full justify-center border-dashed"><CirclePlus aria-hidden className="h-4 w-4" /> Add question</button>
+
+      <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[var(--line)] py-5 sm:flex-row sm:items-center sm:justify-between">
+        {status === 'open' ? <button type="button" onClick={() => void closePoll()} disabled={isSaving} className="min-h-10 self-start rounded-lg px-3 text-sm font-medium text-[var(--danger)] hover:bg-red-500/10 disabled:opacity-50">End poll</button> : <span />}
+        <button type="button" onClick={() => void savePoll()} disabled={isSaving || !isDirty} className="button-primary self-end disabled:cursor-not-allowed disabled:opacity-50"><Save aria-hidden className="h-4 w-4" />{isSaving ? 'Saving…' : 'Save changes'}</button>
+      </div>
+
+      <PublishModal open={showShare} onClose={() => setShowShare(false)} formId={String(form_id)} />
+      <SettingsModal key={`${form.id}-${settings.response_mode}-${settings.limit_one_response}-${settings.ai_analysis_enabled}`} open={showSettings} onClose={() => setShowSettings(false)} settings={settings} canManageAi={canManageAi} onSave={(next) => { setSettings(next); setIsDirty(true); void savePoll(status, next); }} />
+      <AiCreatorModal open={showAiCreator} workspaceId={form.workspace_id} onClose={() => setShowAiCreator(false)} onUseDraft={addGeneratedPoll} />
+    </div>
   );
 }

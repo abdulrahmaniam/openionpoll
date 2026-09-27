@@ -25,16 +25,27 @@ function getInitialTheme(): 'light' | 'dark' {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
+    const preferred = getInitialTheme();
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setTheme(preferred);
+      setReady(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
     const root = document.documentElement;
-    // Set BOTH mechanisms so the marketing site (data-theme) and the
-    // dashboard (Tailwind .dark) stay in sync on the same <html> element.
     root.setAttribute('data-theme', theme);
     root.classList.toggle('dark', theme === 'dark');
     localStorage.setItem(THEME_KEY, theme);
-  }, [theme]);
+  }, [ready, theme]);
 
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));

@@ -1,154 +1,167 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { BarChart3, CirclePlus, LoaderCircle, Search, Sparkles } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { supabase } from '@/lib/supabase';
-import { Plus, FileText, MoreHorizontal, Loader2 } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
+import AiCreatorModal, { type GeneratedPoll } from '@/components/modals/AiCreatorModal';
 import type { Form, Question } from '@/types/form';
-import { EASE_OUT, STAGGER_DELAY } from '@/lib/motion';
+import { cn } from '@/lib/cn';
+
+type PollFilter = 'all' | Form['status'];
+
+function StatusBadge({ status }: { status: Form['status'] }) {
+  const label = status === 'open' ? 'Open' : status === 'closed' ? 'Ended' : 'Draft';
+  return <span className={cn('inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold', status === 'open' ? 'bg-[var(--brand-soft)] text-[var(--brand-strong)]' : status === 'closed' ? 'bg-[var(--surface-subtle)] text-[var(--muted)]' : 'bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200')}>{label}</span>;
+}
 
 export default function DashboardPage() {
   const { user } = useAuth();
+  const { workspace, isLoading: workspaceLoading } = useWorkspace();
   const router = useRouter();
-  const prefersReducedMotion = useReducedMotion();
-
-  const [forms, setForms] = useState<Form[]>([]);
+  const [polls, setPolls] = useState<Form[]>([]);
+  const [loadedWorkspaceId, setLoadedWorkspaceId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreating, setIsCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<PollFilter>('all');
+  const [aiOpen, setAiOpen] = useState(false);
 
-  useEffect(() => {
-    const fetchForms = async () => {
-      if (!user) return;
-
-      const { data, error } = await supabase
-        .from('forms')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) console.error('Error fetching forms:', error);
-      else setForms((data || []) as Form[]);
-
-      setIsLoading(false);
-    };
-
-    fetchForms();
-  }, [user]);
-
-  const handleCreateNew = async () => {
-    if (!user) return;
-
-    const { data, error } = await supabase
-      .from('forms')
-      .insert([{ user_id: user.id, title: 'Untitled Form' }])
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error creating form:', error);
+  const loadPolls = useCallback(async () => {
+    if (!user || !workspace) {
       return;
     }
+    const { data, error: loadError } = await supabase
+      .from('forms')
+      .select('id, user_id, workspace_id, title, description, response_mode, limit_one_response, questions, status, ai_analysis_enabled, created_at')
+      .eq('workspace_id', workspace.id)
+      .order('created_at', { ascending: false });
+    setError(null);
+    if (loadError) {
+      console.error('Poll list load failed:', loadError);
+      setError('Polls could not be loaded. Refresh the page to try again.');
+      setPolls([]);
+    } else {
+      setPolls((data ?? []) as Form[]);
+    }
+    setIsLoading(false);
+    setLoadedWorkspaceId(workspace.id);
+  }, [user, workspace]);
 
-    router.push(`/dashboard/editor/${data.id}`);
+  useEffect(() => { void Promise.resolve().then(loadPolls); }, [loadPolls]);
+
+  const canCreate = workspace ? ['owner', 'admin', 'editor'].includes(workspace.role) : false;
+  const totals = useMemo(() => ({
+    all: polls.length,
+    open: polls.filter((poll) => poll.status === 'open').length,
+    draft: polls.filter((poll) => poll.status === 'draft').length,
+    closed: polls.filter((poll) => poll.status === 'closed').length,
+  }), [polls]);
+  const visiblePolls = useMemo(() => polls.filter((poll) => {
+    const matchesStatus = filter === 'all' || poll.status === filter;
+    const matchesQuery = `${poll.title} ${poll.description ?? ''}`.toLowerCase().includes(query.trim().toLowerCase());
+    return matchesStatus && matchesQuery;
+  }), [filter, polls, query]);
+
+  const createPoll = async (draft?: GeneratedPoll) => {
+    if (!user || !workspace) {
+      setError('Choose a workspace before creating a poll.');
+      return;
+    }
+    setIsCreating(true);
+    setError(null);
+    try {
+      const { data, error: createError } = await supabase
+        .from('forms')
+        .insert({
+          user_id: user.id,
+          workspace_id: workspace.id,
+          title: draft?.title || 'Untitled poll',
+          description: draft?.description || '',
+          response_mode: 'anonymous',
+          limit_one_response: false,
+          questions: draft?.questions || [],
+          status: 'draft',
+          ai_analysis_enabled: false,
+        })
+        .select('id')
+        .single();
+      if (createError || !data) throw new Error('The poll could not be created. Check your connection and try again.');
+      router.push(`/dashboard/editor/${data.id}`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The poll could not be created. Try again.');
+    } finally {
+      setIsCreating(false);
+    }
   };
 
-  const totalQuestions = forms.reduce(
-    (acc, form) => acc + ((form.questions as Question[] | undefined)?.length || 0),
-    0
-  );
-
   return (
-    <div className="p-6 md:p-10 max-w-7xl mx-auto">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+    <>
+      <div className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold text-surface-light-text dark:text-surface-dark-text">
-            Welcome back, {user?.email?.split('@')[0]}
-          </h1>
-          <p className="text-muted-light dark:text-muted-dark mt-1">
-            Here&apos;s what&apos;s happening with your polls today.
-          </p>
+          <h1 className="text-3xl font-bold tracking-[-.035em] sm:text-[2.1rem]">Polls</h1>
+          <p className="mt-2 text-sm text-muted">Create, share, and learn from your organization&apos;s polls.</p>
         </div>
-
-        <button
-          onClick={handleCreateNew}
-          className="flex items-center gap-2 rounded-full bg-brand-primary px-5 py-2.5 text-sm font-semibold text-surface-dark-text shadow-lg shadow-brand-primary/20 animate-press"
-        >
-          <Plus className="h-4 w-4" /> Create New Form
-        </button>
+        {canCreate && <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setAiOpen(true)} disabled={isCreating || workspaceLoading} className="button-secondary"><Sparkles aria-hidden className="h-4 w-4 text-[var(--brand)]" /> Draft with AI</button>
+          <button type="button" onClick={() => void createPoll()} disabled={isCreating || workspaceLoading} className="button-primary"><CirclePlus aria-hidden className="h-4 w-4" /> Start a poll</button>
+        </div>}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-        <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card p-6 border border-gray-200 dark:border-white/5 shadow-sm">
-          <p className="text-sm text-gray-500 dark:text-gray-400">Total Forms</p>
-          <p className="text-3xl font-bold text-surface-light-text dark:text-surface-dark-text mt-1">{forms.length}</p>
-        </div>
-        <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card p-6 border border-gray-200 dark:border-white/5 shadow-sm">
-          <p className="text-sm text-gray-500 dark:text-gray-400">Total Questions</p>
-          <p className="text-3xl font-bold text-surface-light-text dark:text-surface-dark-text mt-1">
-            {totalQuestions}
-          </p>
-        </div>
-        <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card p-6 border border-gray-200 dark:border-white/5 shadow-sm">
-          <p className="text-sm text-gray-500 dark:text-gray-400">Active Polls</p>
-          <p className="text-3xl font-bold text-brand-primary mt-1">{forms.length}</p>
-        </div>
-      </div>
+      {error && <p role="alert" className="mb-5 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-[var(--danger)]">{error}</p>}
 
-      <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card border border-gray-200 dark:border-white/5 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-gray-200 dark:border-white/5 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-surface-light-text dark:text-surface-dark-text">Recent Forms</h2>
+      <section aria-label="Poll overview" className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {([
+          ['All polls', totals.all], ['Open', totals.open], ['Drafts', totals.draft], ['Ended', totals.closed],
+        ] as const).map(([label, value]) => <div key={label} className="surface rounded-xl p-4 sm:p-5"><p className="text-sm text-muted">{label}</p><p className="mt-2 text-2xl font-bold tabular-nums">{value}</p></div>)}
+      </section>
+
+      <section aria-labelledby="poll-list-title" className="surface overflow-hidden rounded-xl">
+        <div className="flex flex-col gap-4 border-b border-[var(--line)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div>
+            <h2 id="poll-list-title" className="text-base font-semibold">Workspace polls</h2>
+            <p className="mt-1 text-sm text-muted">{workspace?.name ?? 'Current workspace'}</p>
+          </div>
+          <label className="relative block w-full sm:max-w-xs">
+            <span className="sr-only">Search polls</span>
+            <Search aria-hidden className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <input className="field pl-9" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search polls" />
+          </label>
         </div>
 
-        {isLoading ? (
-          <div className="p-10 flex justify-center">
-            <Loader2 className="h-8 w-8 animate-spin text-brand-primary" />
-          </div>
-        ) : forms.length === 0 ? (
-          <div className="p-10 text-center text-gray-500 dark:text-gray-400">
-            No forms yet. Click &quot;Create New Form&quot; to get started!
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-200 dark:divide-white/5">
-            {forms.map((form, index) => (
-              <motion.div
-                key={form.id}
-                initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: 0.3,
-                  ease: EASE_OUT,
-                  delay: prefersReducedMotion ? 0 : Math.min(index * STAGGER_DELAY, 0.5),
-                }}
-              >
-                <Link
-                  href={`/dashboard/editor/${form.id}`}
-                  className="block px-6 py-4 flex items-center justify-between hover:bg-gray-50 dark:hover:bg-white/5 transition-colors"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="h-10 w-10 rounded-lg bg-brand-primary/10 flex items-center justify-center text-brand-primary">
-                      <FileText className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-medium text-surface-light-text dark:text-surface-dark-text">{form.title}</h3>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
-                        {(form.questions as Question[] | undefined)?.length || 0} questions • {new Date(form.created_at).toLocaleDateString()}
-                      </p>
-                    </div>
-                  </div>
-                  <span
-                    aria-hidden
-                    className="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-white/10 text-gray-400"
-                  >
-                    <MoreHorizontal className="h-5 w-5" />
-                  </span>
-                </Link>
-              </motion.div>
-            ))}
+        <div className="flex gap-1 overflow-x-auto border-b border-[var(--line)] px-3 py-2" role="tablist" aria-label="Filter polls">
+          {(['all', 'open', 'draft', 'closed'] as const).map((item) => <button key={item} type="button" role="tab" aria-selected={filter === item} onClick={() => setFilter(item)} className={cn('min-h-9 shrink-0 rounded-md px-3 text-sm font-medium capitalize', filter === item ? 'bg-[var(--brand-soft)] text-[var(--brand-strong)]' : 'text-muted hover:bg-[var(--surface-subtle)]')}>{item === 'all' ? 'All polls' : item === 'closed' ? 'Ended' : item}</button>)}
+        </div>
+
+        {workspaceLoading || (!!workspace && (isLoading || loadedWorkspaceId !== workspace.id)) ? <div className="flex min-h-40 items-center justify-center"><LoaderCircle aria-label="Loading polls" className="h-6 w-6 animate-spin text-[var(--brand)]" /></div> : visiblePolls.length ? (
+          <ul className="divide-y divide-[var(--line)]">
+            {visiblePolls.map((poll) => <li key={poll.id} className="grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-5">
+              <div className="min-w-0">
+                <Link href={`/dashboard/editor/${poll.id}`} className="block truncate font-semibold hover:text-[var(--brand-strong)]">{poll.title || 'Untitled poll'}</Link>
+                <p className="mt-1 text-sm text-muted">{(poll.questions as Question[] | undefined)?.length ?? 0} questions <span aria-hidden>·</span> Created {new Date(poll.created_at).toLocaleDateString()}</p>
+              </div>
+              <StatusBadge status={poll.status} />
+              <div className="flex gap-2">
+                <Link href={`/dashboard/editor/${poll.id}`} className="button-secondary min-h-9 px-3 text-sm">Edit</Link>
+                <Link href={`/dashboard/responses/${poll.id}`} className="button-secondary min-h-9 px-3 text-sm"><BarChart3 aria-hidden className="h-4 w-4" /> Results</Link>
+              </div>
+            </li>)}
+          </ul>
+        ) : polls.length ? <div className="px-6 py-12 text-center"><h3 className="font-semibold">No matching polls</h3><p className="mt-1 text-sm text-muted">Change the search or choose another status.</p></div> : (
+          <div className="mx-auto max-w-lg px-6 py-14 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand-strong)]"><BarChart3 aria-hidden className="h-6 w-6" /></span>
+            <h3 className="mt-5 text-lg font-semibold">Start listening to your community</h3>
+            <p className="mt-2 text-sm leading-6 text-muted">Create a poll for your team, customers, or members. Review every AI suggestion before it becomes a draft.</p>
+            {canCreate && <div className="mt-6 flex flex-wrap justify-center gap-2"><button type="button" onClick={() => setAiOpen(true)} className="button-secondary"><Sparkles aria-hidden className="h-4 w-4" /> Draft with AI</button><button type="button" onClick={() => void createPoll()} className="button-primary"><CirclePlus aria-hidden className="h-4 w-4" /> Start a poll</button></div>}
           </div>
         )}
-      </div>
-    </div>
+      </section>
+
+      <AiCreatorModal open={aiOpen} workspaceId={workspace?.id ?? ''} onClose={() => setAiOpen(false)} onUseDraft={(draft) => createPoll(draft)} />
+    </>
   );
 }

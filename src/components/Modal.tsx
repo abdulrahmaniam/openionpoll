@@ -97,19 +97,19 @@ export default function Modal({
             transition={{ duration: prefersReducedMotion ? 0.15 : DURATION_MODAL, ease: EASE_OUT }}
             onClick={(e) => e.stopPropagation()}
             className={cn(
-              'w-full rounded-2xl bg-surface-light-card dark:bg-surface-dark-card p-6 shadow-2xl border border-gray-200 dark:border-white/10 outline-none',
+              'surface w-full rounded-2xl p-6 shadow-2xl outline-none',
               maxWidth === 'md' ? 'max-w-md' : 'max-w-sm'
             )}
           >
             <div className="flex justify-between items-center mb-4">
-              <h3 id="modal-title" className="text-lg font-bold text-surface-light-text dark:text-surface-dark-text">
+              <h3 id="modal-title" className="text-lg font-bold text-[var(--ink)]">
                 {title}
               </h3>
               {!hideClose && (
                 <button
                   onClick={onClose}
                   aria-label="Close dialog"
-                  className="rounded-full p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
+                  className="theme-toggle"
                 >
                   <X className="h-5 w-5" />
                 </button>

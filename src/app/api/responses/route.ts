@@ -3,10 +3,22 @@ import type { Form } from '@/types/form';
 import { validateAnswers } from '@/lib/validation';
 import { getSupabaseAdmin, supabasePublic } from '@/lib/supabase-admin';
 
+export const dynamic = 'force-dynamic';
+const MAX_SUBMISSION_BYTES = 64 * 1024;
+
 export async function POST(request: NextRequest) {
+  const declaredLength = Number(request.headers.get('content-length') ?? 0);
+  if (declaredLength > MAX_SUBMISSION_BYTES) {
+    return Response.json({ ok: false, error: 'This response is too large.' }, { status: 413 });
+  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_SUBMISSION_BYTES) {
+      return Response.json({ ok: false, error: 'This response is too large.' }, { status: 413 });
+    }
+    body = JSON.parse(raw);
   } catch {
     return Response.json({ ok: false, error: 'Invalid JSON payload.' }, { status: 400 });
   }
@@ -16,90 +28,60 @@ export async function POST(request: NextRequest) {
   }
 
   const { form_id, answers } = body as { form_id?: unknown; answers?: unknown };
-
-  if (typeof form_id !== 'string' || form_id.length === 0) {
-    return Response.json({ ok: false, error: 'Missing form id.' }, { status: 400 });
+  if (typeof form_id !== 'string' || !/^[0-9a-f-]{36}$/i.test(form_id)) {
+    return Response.json({ ok: false, error: 'A valid poll id is required.' }, { status: 400 });
   }
 
-  const { data: form, error: formError } = await supabasePublic
+  const { data: form, error: formError } = await getSupabaseAdmin()
     .from('forms')
-    .select('*')
+    .select('id,user_id,title,description,questions,response_mode,limit_one_response,status,ai_analysis_enabled,workspace_id,created_at')
     .eq('id', form_id)
-    .single();
+    .maybeSingle();
 
   if (formError || !form) {
-    return Response.json({ ok: false, error: 'Form not found or has been removed.' }, { status: 404 });
+    return Response.json({ ok: false, error: 'This poll could not be found.' }, { status: 404 });
   }
 
   const typedForm = form as Form;
+  if (typedForm.status !== 'open') {
+    return Response.json({ ok: false, error: 'This poll is no longer accepting responses.' }, { status: 410 });
+  }
 
-  let user: { email?: string } | null = null;
+  let user: { id: string; email?: string } | null = null;
   const authHeader = request.headers.get('authorization');
   const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
-
   if (token) {
     const { data, error } = await supabasePublic.auth.getUser(token);
-    if (!error && data.user) {
-      user = data.user;
-    }
+    if (!error && data.user) user = data.user;
   }
 
-  if (typedForm.response_mode !== 'anonymous' && !user) {
-    return Response.json({ ok: false, error: 'Please sign in to submit this form.' }, { status: 401 });
+  if ((typedForm.response_mode !== 'anonymous' || typedForm.limit_one_response) && !user) {
+    return Response.json({ ok: false, error: 'Sign in is required to respond to this poll.' }, { status: 401 });
   }
 
-  const respondent_email =
-    typedForm.response_mode === 'anonymous' ? null : (user?.email ?? null);
-
+  const respondent_email = typedForm.response_mode === 'collect_email' ? (user?.email ?? null) : null;
   const result = validateAnswers(typedForm.questions, answers);
   if (!result.ok) {
-    return Response.json({ ok: false, error: result.error ?? 'Invalid submission.' }, { status: 400 });
-  }
-
-  if (typedForm.limit_one_response) {
-    const supabaseAdmin = getSupabaseAdmin();
-    let existing;
-    if (respondent_email) {
-      const { data } = await supabaseAdmin
-        .from('responses')
-        .select('id')
-        .eq('form_id', form_id)
-        .eq('respondent_email', respondent_email)
-        .maybeSingle();
-      existing = data;
-    } else {
-      const { data } = await supabaseAdmin
-        .from('responses')
-        .select('id')
-        .eq('form_id', form_id)
-        .maybeSingle();
-      existing = data;
-    }
-
-    if (existing) {
-      return Response.json(
-        { ok: false, error: 'This form only accepts one response.' },
-        { status: 409 }
-      );
-    }
+    return Response.json({ ok: false, error: result.error ?? 'This response is invalid.' }, { status: 400 });
   }
 
   const { error: insertError } = await getSupabaseAdmin().from('responses').insert({
     form_id,
     respondent_email,
+    respondent_user_id: user?.id ?? null,
     answers: result.answers,
   });
 
   if (insertError) {
     if (insertError.code === 'P0001' && insertError.message.includes('limit_one_response')) {
-      return Response.json(
-        { ok: false, error: 'This form only accepts one response.' },
-        { status: 409 }
-      );
+      return Response.json({ ok: false, error: 'You have already responded to this poll.' }, { status: 409 });
     }
-    console.error('Response insert error:', insertError);
-    return Response.json({ ok: false, error: 'Failed to submit form. Please try again.' }, { status: 500 });
+    if (insertError.code === 'P0001' && insertError.message.includes('limit_one_response_auth_required')) {
+      return Response.json({ ok: false, error: 'Sign in is required to respond to this poll.' }, { status: 401 });
+    }
+    console.error('Poll response insert failed:', insertError);
+    return Response.json({ ok: false, error: 'Your response could not be saved. Please try again.' }, { status: 500 });
   }
 
-  return Response.json({ ok: true });
+  return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
 }

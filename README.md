@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OpinionPoll
 
-## Getting Started
+OpinionPoll is a free-for-now polling workspace for companies, teams, and organizations. It supports shared workspaces, collaborator roles, draft/open/ended poll states, participant responses, result summaries, CSV export, and optional AI-assisted poll drafting and text analysis.
 
-First, run the development server:
+The public site and app are now built from one Next.js application. Internal database names such as `forms` are retained for migration compatibility; product UI copy uses “poll”.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Local setup
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. Install Node.js supported by the pinned Next.js release.
+2. Copy `.env.example` to `.env.local` and fill in the Supabase project URL, public anon key, and server-only service role key.
+3. Apply the existing Supabase migration first, then `supabase/migrations/20260927170000_opinionpoll_workspaces_poll_controls.sql` using the Supabase SQL editor or the project's normal migration workflow.
+4. Run `npm install`, then `npm run dev`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Never expose `SUPABASE_SERVICE_ROLE_KEY` or an AI provider key through a `NEXT_PUBLIC_` variable. Do not commit `.env.local`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Supabase migration
 
-## Learn More
+The new migration creates workspace membership and invitation tables, moves existing polls into personal workspaces, adds poll lifecycle and AI consent fields, and applies RLS policies. Apply it to a staging project first, confirm current records and existing share links, then apply it to production. The public poll reader uses a server route so anonymous Data API access to the full `forms` table is revoked. Response submission remains server-side.
 
-To learn more about Next.js, take a look at the following resources:
+The migration is additive for existing poll and response records. Review the migration in your Supabase project before applying it; no database has been changed by this repository work.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Optional AI provider
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+AI is unavailable until a server-side provider key is configured. The current adapter defaults to Groq's OpenAI-compatible API and the `openai/gpt-oss-20b` model. Set `GROQ_API_KEY` or `AI_API_KEY`; optionally set `AI_API_BASE_URL` and `AI_MODEL` for another compatible provider/model.
 
-## Deploy on Vercel
+The Groq free tier is suitable for early prototyping, not a guaranteed production capacity commitment. Limits vary by model and account and may change. Before enabling analysis for organizational text, review the provider's current data handling, retention, and service terms. OpinionPoll sends only typed response text when an authorized owner explicitly requests analysis. Analysis is off by default and output is not stored.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Hosting and domains
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Deploy this as a Next.js Node application. The public domain and app subdomain must route to this same Next.js deployment for the unified experience to work. If Hostinger currently serves `static/` and the Next application separately, update those hosting targets yourself after reviewing this build; this repository does not change DNS or deploy the application.
+
+Configure the Supabase OAuth redirect allowlist for every domain used to sign in, including the root and app subdomain if both remain active. Set `NEXT_PUBLIC_SITE_URL` to the canonical public origin so workspace invitation links use the correct domain. The canonical marketing domain and sitemap currently use `https://opinionpoll.pk`.
+
+## Scripts
+
+- `npm run dev` — local Next.js development server
+- `npm run lint` — ESLint checks
+- `npm run build` — production build
+
+## Known launch work
+
+- Add and verify an abuse/rate-limiting strategy for public contact and response routes before broad promotion.
+- Confirm the Supabase migration on a staging database and verify workspace, invite, publish/close, and response flows with real auth.
+- Complete legal review of the draft privacy and terms pages, including operator identity, hosting locations, retention, and jurisdiction-specific disclosures.
+- Configure an AI provider key only after reviewing its current free-tier limits and data terms. No provider key is included in the repo.
+- Align Hostinger domains to the unified Next.js deployment, then check legacy `.html` redirects and OAuth callbacks in the live environment.

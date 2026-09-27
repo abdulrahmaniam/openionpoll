@@ -1,319 +1,94 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/lib/supabase';
-import PublishModal from '@/components/modals/PublishModal';
-import SettingsModal from '@/components/modals/SettingsModal';
-import AiModal from '@/components/modals/AiModal';
-import {
-  Sparkles, Send, Settings, Home,
-  Loader2,
-  Users, Clock, ChevronLeft, ChevronRight, FileText,
-} from 'lucide-react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import type { Form, FormResponse } from '@/types/form';
-import { cn } from '@/lib/cn';
-import { EASE_OUT } from '@/lib/motion';
+import { useAuth } from '@/contexts/AuthContext';
+import type { Form, FormResponse, Question } from '@/types/form';
+import { AlertCircle, ArrowLeft, Download, Loader2, MessageSquareText, Sparkles } from 'lucide-react';
 
-type Tab = 'summary' | 'individual';
+type Analysis = { summary: string; themes: { label: string; description: string; count_estimate?: number }[]; patterns: string[]; suggested_actions: string[]; limitations: string };
+const showAnswer = (answer: unknown) => Array.isArray(answer) ? answer.join(', ') : typeof answer === 'string' && answer ? answer : 'No answer';
 
-export default function ResponsesPage() {
-  const { form_id } = useParams();
-  const { user } = useAuth();
+export default function PollResponsesPage() {
+  const { form_id: pollId } = useParams<{ form_id: string }>();
   const router = useRouter();
-  const prefersReducedMotion = useReducedMotion();
-
-  const [form, setForm] = useState<Form | null>(null);
+  const { user } = useAuth();
+  const [poll, setPoll] = useState<Form | null>(null);
   const [responses, setResponses] = useState<FormResponse[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<Tab>('summary');
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const load = useCallback(async () => {
+    if (!user || !pollId) return;
+    const { data: pollData, error: pollError } = await supabase.from('forms').select('*').eq('id', pollId).maybeSingle();
+    setError(null);
+    if (pollError || !pollData) {
+      setError('This poll is unavailable or you do not have access to it.');
+      setLoading(false);
+      return;
+    }
+    const { data, error: responseError } = await supabase.from('responses').select('*').eq('form_id', pollId).order('created_at', { ascending: false }).limit(1000);
+    if (responseError) setError('Responses could not be loaded. Check your workspace access and try again.');
+    else setResponses((data ?? []) as FormResponse[]);
+    setPoll(pollData as Form);
+    setLoading(false);
+  }, [user, pollId]);
 
-  const [isPublishOpen, setIsPublishOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isAiOpen, setIsAiOpen] = useState(false);
+  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      if (!user || !form_id) return;
-
-      const { data: formData, error: formError } = await supabase
-        .from('forms')
-        .select('*')
-        .eq('id', form_id)
-        .eq('user_id', user.id)
-        .single();
-
-      if (formError || !formData) {
-        router.push('/dashboard');
-        return;
-      }
-      setForm(formData as Form);
-
-      const { data: responseData, error: resError } = await supabase
-        .from('responses')
-        .select('*')
-        .eq('form_id', form_id)
-        .order('created_at', { ascending: false });
-
-      if (!resError && responseData) {
-        setResponses(responseData as FormResponse[]);
-      }
-
-      setIsLoading(false);
-    };
-
-    fetchData();
-  }, [user, form_id, router]);
-
-  const panelTransition = {
-    initial: { opacity: 0, y: prefersReducedMotion ? 0 : 6 },
-    animate: { opacity: 1, y: 0 },
-    exit: { opacity: 0, y: prefersReducedMotion ? 0 : -6 },
-    transition: { duration: 0.25, ease: EASE_OUT },
+  const analyze = async () => {
+    if (!poll || !user) return;
+    setAnalyzing(true); setAnalysisError(null); setAnalysis(null);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch('/api/ai/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {}) }, body: JSON.stringify({ poll_id: poll.id }) });
+      const payload = await response.json() as { analysis?: Analysis; error?: string };
+      if (!response.ok || !payload.analysis) throw new Error(payload.error || 'AI analysis could not be completed.');
+      setAnalysis(payload.analysis);
+    } catch (cause) {
+      setAnalysisError(cause instanceof Error ? cause.message : 'AI analysis could not be completed.');
+    } finally { setAnalyzing(false); }
   };
 
-  if (isLoading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-surface-light-bg dark:bg-surface-dark-bg">
-        <Loader2 className="h-8 w-8 animate-spin text-brand-primary" />
-      </div>
-    );
-  }
+  const downloadCsv = () => {
+    if (!poll) return;
+    const fields = ['Submitted at', ...poll.questions.map((question) => question.title)];
+    const rows = responses.map((response) => [new Date(response.created_at).toISOString(), ...poll.questions.map((question) => showAnswer(response.answers[question.id]))]);
+    const escape = (value: string) => `"${value.replaceAll('"', '""')}"`;
+    const csv = [fields, ...rows].map((row) => row.map((value) => escape(String(value))).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+    const anchor = document.createElement('a'); anchor.href = url; anchor.download = `${poll.title.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'poll'}-responses.csv`; anchor.click(); URL.revokeObjectURL(url);
+  };
 
-  if (!form) return null;
+  if (loading) return <div className="grid min-h-[60vh] place-items-center"><Loader2 className="h-7 w-7 animate-spin text-[var(--brand)]" aria-label="Loading responses" /></div>;
+  if (error || !poll) return <div className="mx-auto max-w-3xl p-8"><p role="alert" className="notice-error rounded-xl p-4">{error || 'Poll not found.'}</p><button className="button-secondary mt-4" onClick={() => router.push('/dashboard')}>Back to polls</button></div>;
 
-  return (
-    <div className="min-h-screen bg-surface-light-bg dark:bg-surface-dark-bg pb-20">
-      <nav className="sticky top-0 z-40 flex items-center justify-between px-4 py-3 bg-white/80 dark:bg-surface-dark-card/80 backdrop-blur-xl border-b border-gray-200 dark:border-white/10">
-        <div className="flex items-center gap-4">
-          <Link
-            href={`/dashboard/editor/${form_id}`}
-            aria-label="Back to editor"
-            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 dark:text-gray-400 transition-colors"
-          >
-            <Home className="h-5 w-5" />
-          </Link>
-          <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400 hidden sm:block truncate max-w-[200px]">
-            Responses: {form.title}
-          </h2>
-        </div>
+  const freeTextQuestions = poll.questions.filter((question) => question.type === 'short_text' || question.type === 'long_text');
+  const analysisAllowed = poll.ai_analysis_enabled && freeTextQuestions.length > 0 && responses.some((response) => freeTextQuestions.some((question) => typeof response.answers[question.id] === 'string' && String(response.answers[question.id]).trim()));
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setIsAiOpen(true)}
-            className="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10 transition-colors"
-          >
-            <Sparkles className="h-4 w-4 text-brand-primary" /> AI Form
-          </button>
-          <button
-            onClick={() => setIsPublishOpen(true)}
-            className="flex items-center gap-2 rounded-full bg-brand-primary px-4 py-2 text-sm font-semibold text-surface-dark-text hover:opacity-90 transition-opacity animate-press"
-          >
-            <Send className="h-4 w-4" /> Publish
-          </button>
-          <button
-            onClick={() => setIsSettingsOpen(true)}
-            aria-label="Form settings"
-            className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 dark:text-gray-400 transition-colors"
-          >
-            <Settings className="h-5 w-5" />
-          </button>
-        </div>
-      </nav>
+  return <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8">
+    <Link href={`/dashboard/editor/${poll.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--muted)] hover:text-[var(--text)]"><ArrowLeft className="h-4 w-4" /> Back to poll</Link>
+    <header className="mt-5 flex flex-col gap-4 border-b border-[var(--border)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div><p className="text-sm text-[var(--muted)]">Poll responses</p><h1 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--text)]">{poll.title}</h1><p className="mt-2 text-sm text-[var(--muted)]">{responses.length} responses · {poll.questions.length} questions</p></div>
+      <div className="flex flex-wrap gap-2"><button onClick={downloadCsv} disabled={!responses.length} className="button-secondary"><Download className="h-4 w-4" /> Export CSV</button>{analysisAllowed && <button onClick={() => void analyze()} disabled={analyzing} className="button-primary"><Sparkles className="h-4 w-4" />{analyzing ? 'Reviewing text…' : 'Analyze text with AI'}</button>}</div>
+    </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card border border-gray-200 dark:border-white/5 p-6 shadow-sm">
-            <div className="flex items-center gap-3 mb-2">
-              <Users className="h-5 w-5 text-brand-primary" />
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Total Responses</p>
-            </div>
-            <p className="text-3xl font-bold text-surface-light-text dark:text-surface-dark-text">{responses.length}</p>
-          </div>
-          <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card border border-gray-200 dark:border-white/5 p-6 shadow-sm">
-            <div className="flex items-center gap-3 mb-2">
-              <Clock className="h-5 w-5 text-brand-primary" />
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Last Submitted</p>
-            </div>
-            <p className="text-lg font-semibold text-surface-light-text dark:text-surface-dark-text truncate">
-              {responses.length > 0
-                ? new Date(responses[0].created_at).toLocaleDateString()
-                : 'No data yet'}
-            </p>
-          </div>
-          <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card border border-gray-200 dark:border-white/5 p-6 shadow-sm">
-            <div className="flex items-center gap-3 mb-2">
-              <FileText className="h-5 w-5 text-brand-primary" />
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Questions</p>
-            </div>
-            <p className="text-3xl font-bold text-surface-light-text dark:text-surface-dark-text">{form.questions.length}</p>
-          </div>
-        </div>
+    {poll.ai_analysis_enabled && <p className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--muted)]">AI analysis is enabled for this poll. It runs only when you request it, includes typed answers only, excludes respondent identities, and is not saved.</p>}
+    {analysisError && <p role="alert" className="notice-error mt-4 rounded-xl p-4 text-sm">{analysisError}</p>}
+    {analysis && <section aria-labelledby="analysis-title" className="mt-5 space-y-5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-7"><div><p className="eyebrow">AI assisted, based on text responses</p><h2 id="analysis-title" className="mt-1 text-xl font-semibold text-[var(--text)]">What people are saying</h2><p className="mt-3 leading-7 text-[var(--text)]">{analysis.summary}</p></div>{analysis.themes?.length > 0 && <div><h3 className="font-semibold text-[var(--text)]">Themes</h3><ul className="mt-3 grid gap-3 sm:grid-cols-2">{analysis.themes.map((theme, index) => <li key={`${theme.label}-${index}`} className="rounded-xl bg-[var(--surface-subtle)] p-4"><p className="font-medium text-[var(--text)]">{theme.label}</p><p className="mt-1 text-sm text-[var(--muted)]">{theme.description}</p></li>)}</ul></div>}{analysis.patterns?.length > 0 && <div><h3 className="font-semibold text-[var(--text)]">Patterns to consider</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--muted)]">{analysis.patterns.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}{analysis.suggested_actions?.length > 0 && <div><h3 className="font-semibold text-[var(--text)]">Possible next steps</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--muted)]">{analysis.suggested_actions.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}<p className="text-xs text-[var(--muted)]">{analysis.limitations} Treat this as a starting point and review the responses directly.</p></section>}
 
-        {responses.length === 0 ? (
-          <div className="rounded-2xl bg-surface-light-card dark:bg-surface-dark-card border border-gray-200 dark:border-white/5 p-12 text-center">
-            <div className="h-16 w-16 rounded-full bg-brand-primary/10 flex items-center justify-center mx-auto mb-4">
-              <Users className="h-8 w-8 text-brand-primary" />
-            </div>
-            <h3 className="text-xl font-bold text-surface-light-text dark:text-surface-dark-text mb-2">No responses yet</h3>
-            <p className="text-gray-500 dark:text-gray-400 mb-6">Share your form link to start collecting data.</p>
-            <button
-              onClick={() => setIsPublishOpen(true)}
-              className="rounded-full bg-brand-primary px-6 py-2 text-sm font-semibold text-surface-dark-text hover:opacity-90 transition-opacity animate-press"
-            >
-              Get Link
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="flex gap-2 mb-6 border-b border-gray-200 dark:border-white/10 pb-2" role="tablist">
-              {(['summary', 'individual'] as Tab[]).map((tab) => (
-                <button
-                  key={tab}
-                  role="tab"
-                  aria-selected={activeTab === tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={cn(
-                    'px-4 py-2 text-sm font-medium rounded-t-lg transition-colors',
-                    activeTab === tab
-                      ? 'text-brand-primary border-b-2 border-brand-primary'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-surface-light-text dark:hover:text-white'
-                  )}
-                >
-                  {tab === 'summary' ? 'Question Summary' : 'Individual Responses'}
-                </button>
-              ))}
-            </div>
-
-            <AnimatePresence mode="wait">
-              {activeTab === 'summary' ? (
-                <motion.div key="summary" {...panelTransition}>
-                  <div className="space-y-6">
-                    {form.questions.map((q, qIndex) => {
-                      const answersForQ = responses
-                        .map((r) => r.answers[q.id])
-                        .filter((a) => a !== undefined && a !== null && a !== '');
-
-                      return (
-                        <div
-                          key={q.id}
-                          className="rounded-xl bg-surface-light-card dark:bg-surface-dark-card border border-gray-200 dark:border-white/5 shadow-sm p-6"
-                        >
-                          <h3 className="text-lg font-medium text-surface-light-text dark:text-surface-dark-text mb-1">
-                            {qIndex + 1}. {q.title}
-                          </h3>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 uppercase tracking-wide">
-                            {answersForQ.length} responses
-                          </p>
-
-                          <div className="space-y-2 max-h-60 overflow-y-auto pr-2">
-                            {answersForQ.length === 0 ? (
-                              <p className="text-sm text-gray-400 italic">No answers yet.</p>
-                            ) : (
-                              answersForQ.map((ans, idx) => (
-                                <div
-                                  key={idx}
-                                  className="p-3 rounded-lg bg-gray-50 dark:bg-black/20 text-sm text-surface-light-text dark:text-gray-200"
-                                >
-                                  {Array.isArray(ans) ? ans.join(', ') : ans}
-                                </div>
-                              ))
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div key="individual" {...panelTransition}>
-                  <div className="rounded-xl bg-surface-light-card dark:bg-surface-dark-card border border-gray-200 dark:border-white/5 shadow-sm p-6">
-                    <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100 dark:border-white/5">
-                      <div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
-                          Response {currentIndex + 1} of {responses.length}
-                        </p>
-                        <h3 className="text-lg font-bold text-surface-light-text dark:text-surface-dark-text">
-                          {responses[currentIndex].respondent_email || 'Anonymous User'}
-                        </h3>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => setCurrentIndex(Math.max(0, currentIndex - 1))}
-                          disabled={currentIndex === 0}
-                          aria-label="Previous response"
-                          className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed text-gray-600 dark:text-gray-300 transition-colors"
-                        >
-                          <ChevronLeft className="h-5 w-5" />
-                        </button>
-                        <button
-                          onClick={() => setCurrentIndex(Math.min(responses.length - 1, currentIndex + 1))}
-                          disabled={currentIndex === responses.length - 1}
-                          aria-label="Next response"
-                          className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed text-gray-600 dark:text-gray-300 transition-colors"
-                        >
-                          <ChevronRight className="h-5 w-5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={currentIndex}
-                        initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: prefersReducedMotion ? 0 : -6 }}
-                        transition={{ duration: 0.2, ease: EASE_OUT }}
-                        className="space-y-6"
-                      >
-                        {form.questions.map((q, qIndex) => {
-                          const answer = responses[currentIndex].answers[q.id];
-                          return (
-                            <div
-                              key={q.id}
-                              className="border-b border-gray-100 dark:border-white/5 last:border-0 pb-4 last:pb-0"
-                            >
-                              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">
-                                {qIndex + 1}. {q.title}
-                              </p>
-                              <p className="text-surface-light-text dark:text-surface-dark-text text-base">
-                                {answer
-                                  ? Array.isArray(answer)
-                                    ? answer.join(', ')
-                                    : answer
-                                  : (
-                                    <span className="text-gray-400 italic">No answer</span>
-                                  )}
-                              </p>
-                            </div>
-                          );
-                        })}
-                      </motion.div>
-                    </AnimatePresence>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </>
-        )}
-      </main>
-
-      <PublishModal open={isPublishOpen} onClose={() => setIsPublishOpen(false)} formId={String(form_id)} />
-      <SettingsModal
-        open={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        settings={{
-          response_mode: form.response_mode,
-          limit_one_response: form.limit_one_response,
-        }}
-        readOnly
-      />
-      <AiModal open={isAiOpen} onClose={() => setIsAiOpen(false)} />
-    </div>
-  );
+    {responses.length === 0 ? <section className="mt-8 rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] px-6 py-14 text-center"><MessageSquareText className="mx-auto h-9 w-9 text-[var(--muted)]" /><h2 className="mt-4 text-lg font-semibold text-[var(--text)]">No responses yet</h2><p className="mt-1 text-sm text-[var(--muted)]">Once people respond, summaries and individual answers will appear here.</p></section> : <div className="mt-8 space-y-8">{poll.questions.map((question: Question, index) => {
+      const values = responses.map((response) => response.answers[question.id]).filter((answer) => answer !== undefined && answer !== null && answer !== '' && (!Array.isArray(answer) || answer.length > 0));
+      const counts = new Map<string, number>();
+      values.forEach((answer) => (Array.isArray(answer) ? answer : [answer]).forEach((value) => counts.set(String(value), (counts.get(String(value)) ?? 0) + 1)));
+      const chartable = ['multiple_choice', 'checkbox', 'dropdown', 'rating'].includes(question.type);
+      return <section key={question.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7"><div className="flex items-start justify-between gap-4"><div><p className="text-xs font-medium uppercase tracking-wider text-[var(--muted)]">Question {index + 1}</p><h2 className="mt-1 text-lg font-semibold text-[var(--text)]">{question.title}</h2></div><span className="shrink-0 rounded-full bg-[var(--surface-subtle)] px-3 py-1 text-xs font-medium text-[var(--muted)]">{values.length} answered</span></div>{chartable ? <div className="mt-5 space-y-3">{(question.type === 'rating' ? Array.from({ length: (question.max_rating ?? 5) - (question.min_rating ?? 1) + 1 }, (_, i) => String(i + (question.min_rating ?? 1))) : question.options?.map((option) => option.text) ?? []).map((label) => { const count = counts.get(label) ?? 0; const width = values.length ? Math.round((count / values.length) * 100) : 0; return <div key={label}><div className="mb-1 flex justify-between gap-3 text-sm"><span className="text-[var(--text)]">{label}</span><span className="text-[var(--muted)]">{count} · {width}%</span></div><div className="h-2 overflow-hidden rounded-full bg-[var(--surface-subtle)]"><div className="h-full rounded-full bg-[var(--brand)]" style={{ width: `${width}%` }} /></div></div>; })}</div> : <div className="mt-5 space-y-2">{values.length ? values.map((answer, responseIndex) => <blockquote key={responseIndex} className="rounded-xl bg-[var(--surface-subtle)] px-4 py-3 text-sm text-[var(--text)]">{showAnswer(answer)}</blockquote>) : <p className="text-sm text-[var(--muted)]">No answers yet.</p>}</div>}</section>;
+    })}</div>}
+    <p className="mt-7 flex items-center gap-2 text-xs text-[var(--muted)]"><AlertCircle className="h-4 w-4" /> Results may contain sensitive information. Share exports only with people who need access.</p>
+  </div>;
 }

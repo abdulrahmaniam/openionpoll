@@ -35,6 +35,10 @@ export function validateAnswers(questions: Question[], raw: unknown): AnswerVali
 
   const input = raw as Record<string, unknown>;
   const answers: Answers = {};
+  const questionIds = new Set(questions.map((question) => question.id));
+  if (Object.keys(input).some((questionId) => !questionIds.has(questionId))) {
+    return { ok: false, answers: {}, error: 'This poll has changed. Refresh it and try again.' };
+  }
 
   for (const question of questions) {
     const value = input[question.id];
@@ -69,6 +73,23 @@ export function validateAnswers(questions: Question[], raw: unknown): AnswerVali
           return { ok: false, answers: {}, error: 'Invalid choice submitted.' };
         }
         answers[question.id] = value;
+        break;
+      }
+      case 'dropdown': {
+        if (typeof value !== 'string' || !question.options?.some((option) => option.text === value)) {
+          return { ok: false, answers: {}, error: 'Choose one of the listed options.' };
+        }
+        answers[question.id] = value;
+        break;
+      }
+      case 'rating': {
+        const rating = typeof value === 'string' ? Number(value) : NaN;
+        const minimum = question.min_rating ?? 1;
+        const maximum = question.max_rating ?? 5;
+        if (!Number.isInteger(rating) || rating < minimum || rating > maximum) {
+          return { ok: false, answers: {}, error: 'Choose a valid rating.' };
+        }
+        answers[question.id] = String(rating);
         break;
       }
       case 'checkbox': {
@@ -111,8 +132,9 @@ export function validateQuestions(questions: unknown): questions is Question[] {
         return true;
       case 'multiple_choice':
       case 'checkbox':
+      case 'dropdown':
         if (question.options === undefined || question.options === null) return true;
-        if (!Array.isArray(question.options)) return false;
+        if (!Array.isArray(question.options) || question.options.length > 20) return false;
         return question.options.every(
           (o) =>
             o !== null &&
@@ -120,6 +142,14 @@ export function validateQuestions(questions: unknown): questions is Question[] {
             typeof (o as { id?: unknown }).id === 'string' &&
             typeof (o as { text?: unknown }).text === 'string' &&
             String((o as { text: string }).text).length <= MAX_OPTION_TEXT_LENGTH
+        );
+      case 'rating':
+        return (
+          Number.isInteger(question.min_rating ?? 1) &&
+          Number.isInteger(question.max_rating ?? 5) &&
+          (question.min_rating ?? 1) >= 0 &&
+          (question.max_rating ?? 5) <= 10 &&
+          (question.max_rating ?? 5) > (question.min_rating ?? 1)
         );
       default:
         return false;

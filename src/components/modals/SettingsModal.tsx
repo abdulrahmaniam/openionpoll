@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import type { ResponseMode } from '@/types/form';
+import { Brain, LockKeyhole, Save } from 'lucide-react';
 import Modal from '@/components/Modal';
-import { Mail } from 'lucide-react';
+import type { ResponseMode } from '@/types/form';
 
 export interface FormSettings {
   response_mode: ResponseMode;
   limit_one_response: boolean;
+  ai_analysis_enabled: boolean;
 }
 
 interface SettingsModalProps {
@@ -16,152 +17,55 @@ interface SettingsModalProps {
   settings: FormSettings;
   onSave?: (settings: FormSettings) => void;
   readOnly?: boolean;
+  canManageAi?: boolean;
 }
 
-interface SettingsFormProps {
-  settings: FormSettings;
-  onCancel: () => void;
-  onSave: (settings: FormSettings) => void;
-}
-
-function SettingsForm({ settings, onCancel, onSave }: SettingsFormProps) {
+export default function SettingsModal({ open, onClose, settings, onSave, readOnly = false, canManageAi = true }: SettingsModalProps) {
   const [draft, setDraft] = useState<FormSettings>(settings);
+  const set = <K extends keyof FormSettings>(key: K, value: FormSettings[K]) => setDraft((current) => ({ ...current, [key]: value }));
+
+  const close = () => {
+    setDraft(settings);
+    onClose();
+  };
 
   return (
-    <>
-      <div className="mb-6">
-        <label className="text-sm font-medium text-surface-light-text dark:text-surface-dark-text mb-3 block">
-          Response Collection
+    <Modal open={open} onClose={close} title="Poll settings">
+      <div className="space-y-6">
+        <fieldset>
+          <legend className="mb-3 text-sm font-semibold">Response collection</legend>
+          <div className="space-y-2">
+            <label className="flex cursor-pointer gap-3 rounded-lg border border-[var(--line)] p-3.5 hover:bg-[var(--surface-subtle)]">
+              <input type="radio" name="poll-response-mode" value="anonymous" checked={draft.response_mode === 'anonymous'} disabled={readOnly} onChange={() => set('response_mode', 'anonymous')} className="mt-1 h-4 w-4 accent-[var(--brand)]" />
+              <span><span className="block text-sm font-medium">Anonymous responses</span><span className="mt-1 block text-xs leading-5 text-muted">Do not attach an email address to a response.</span></span>
+            </label>
+            <label className="flex cursor-pointer gap-3 rounded-lg border border-[var(--line)] p-3.5 hover:bg-[var(--surface-subtle)]">
+              <input type="radio" name="poll-response-mode" value="collect_email" checked={draft.response_mode === 'collect_email'} disabled={readOnly} onChange={() => set('response_mode', 'collect_email')} className="mt-1 h-4 w-4 accent-[var(--brand)]" />
+              <span><span className="block text-sm font-medium">Collect email addresses</span><span className="mt-1 block text-xs leading-5 text-muted">Participants sign in with Google; their account email is attached to their response.</span></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[var(--line)] p-3.5">
+          <input type="checkbox" checked={draft.limit_one_response} disabled={readOnly} onChange={(event) => set('limit_one_response', event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--brand)]" />
+          <span><span className="block text-sm font-medium">One response per signed-in account</span><span className="mt-1 block text-xs leading-5 text-muted">Participants must sign in. When anonymous mode is selected, their email is not saved; the account is used only to enforce the limit.</span></span>
         </label>
-        <div className="space-y-2">
-          <label className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-black/20 cursor-pointer hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
-            <input
-              type="radio"
-              name="responseMode"
-              value="anonymous"
-              checked={draft.response_mode === 'anonymous'}
-              onChange={(e) => setDraft({ ...draft, response_mode: e.target.value as ResponseMode })}
-              className="h-4 w-4 text-brand-primary border-gray-300 focus:ring-brand-primary"
-            />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-surface-light-text dark:text-surface-dark-text">Don&apos;t collect emails</p>
-              <p className="text-xs text-gray-500">Respondents can submit anonymously</p>
-            </div>
-          </label>
 
-          <label className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-black/20 cursor-pointer hover:bg-gray-100 dark:hover:bg-white/5 transition-colors">
-            <input
-              type="radio"
-              name="responseMode"
-              value="collect_email"
-              checked={draft.response_mode === 'collect_email'}
-              onChange={(e) => setDraft({ ...draft, response_mode: e.target.value as ResponseMode })}
-              className="h-4 w-4 text-brand-primary border-gray-300 focus:ring-brand-primary"
-            />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-surface-light-text dark:text-surface-dark-text">Collect email addresses</p>
-              <p className="text-xs text-gray-500">Require sign-in to submit</p>
-            </div>
+        <section className="rounded-lg border border-[var(--line)] p-3.5">
+          <div className="mb-3 flex items-start gap-3"><Brain aria-hidden className="mt-0.5 h-5 w-5 text-[var(--brand)]" /><div><h3 className="text-sm font-semibold">AI response analysis</h3><p className="mt-1 text-xs leading-5 text-muted">Off by default. Analysis only runs when an authorized workspace owner requests it.</p></div></div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-md bg-[var(--surface-subtle)] p-3">
+            <input type="checkbox" checked={draft.ai_analysis_enabled} disabled={readOnly || !canManageAi} onChange={(event) => set('ai_analysis_enabled', event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--brand)]" />
+            <span><span className="block text-sm font-medium">Allow AI analysis for this poll</span><span className="mt-1 block text-xs leading-5 text-muted">Only the typed answer text is sent when an authorized owner requests a review. Respondent identities and choice answers are excluded. Results are not saved. Participants will see a notice when this is enabled.{!canManageAi && <span className="mt-1 block">Only the poll creator or a workspace owner/admin can change this setting.</span>}</span></span>
           </label>
+        </section>
 
-          <label className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 dark:bg-black/20 cursor-pointer hover:bg-gray-100 dark:hover:bg-white/5 transition-colors opacity-50">
-            <input
-              type="radio"
-              name="responseMode"
-              value="verified_email"
-              disabled
-              className="h-4 w-4 text-brand-primary border-gray-300"
-            />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-surface-light-text dark:text-surface-dark-text">Collect verified emails</p>
-              <p className="text-xs text-gray-500">Coming Soon ✨</p>
-            </div>
-          </label>
-        </div>
+        <p className="flex items-start gap-2 text-xs leading-5 text-muted"><LockKeyhole aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />AI use depends on the provider configured for OpinionPoll and its current usage limits. Don&apos;t include information you are not allowed to share with that provider.</p>
+
+        {!readOnly && <div className="flex flex-col-reverse gap-2 border-t border-[var(--line)] pt-4 sm:flex-row sm:justify-end">
+          <button type="button" onClick={close} className="button-secondary">Cancel</button>
+          <button type="button" onClick={() => { onSave?.(draft); onClose(); }} className="button-primary"><Save aria-hidden className="h-4 w-4" /> Save settings</button>
+        </div>}
       </div>
-
-      <div className="mb-6">
-        <div className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-black/20">
-          <div>
-            <p className="text-sm font-medium text-surface-light-text dark:text-surface-dark-text">Limit to one response</p>
-            <p className="text-xs text-gray-500">Prevent duplicate submissions</p>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input
-              type="checkbox"
-              checked={draft.limit_one_response || false}
-              onChange={(e) => setDraft({ ...draft, limit_one_response: e.target.checked })}
-              className="sr-only peer"
-            />
-            <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-primary"></div>
-          </label>
-        </div>
-      </div>
-
-      <div className="flex justify-end gap-3">
-        <button
-          onClick={onCancel}
-          className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-surface-light-text dark:hover:text-white"
-        >
-          Cancel
-        </button>
-        <button
-          onClick={() => onSave(draft)}
-          className="rounded-full bg-brand-primary px-6 py-2 text-sm font-semibold text-surface-dark-text hover:opacity-90 transition-opacity animate-press"
-        >
-          Save Settings
-        </button>
-      </div>
-    </>
-  );
-}
-
-export default function SettingsModal({
-  open,
-  onClose,
-  settings,
-  onSave,
-  readOnly = false,
-}: SettingsModalProps) {
-  if (readOnly) {
-    return (
-      <Modal open={open} onClose={onClose} title="Form Settings">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-black/20">
-            <div className="flex items-center gap-3">
-              <Mail className="h-5 w-5 text-gray-500" />
-              <div>
-                <p className="text-sm font-medium text-surface-light-text dark:text-surface-dark-text">Response Mode</p>
-                <p className="text-xs text-gray-500">
-                  {settings.response_mode === 'anonymous' ? 'Anonymous' : 'Collect Emails'}
-                </p>
-              </div>
-            </div>
-          </div>
-          <div className="flex justify-end mt-6">
-            <button
-              onClick={onClose}
-              className="rounded-full bg-brand-primary px-6 py-2 text-sm font-semibold text-surface-dark-text hover:opacity-90 transition-opacity animate-press"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </Modal>
-    );
-  }
-
-  return (
-    <Modal open={open} onClose={onClose} title="Form Settings">
-      <SettingsForm
-        key={`${open}-${settings.response_mode}-${settings.limit_one_response}`}
-        settings={settings}
-        onCancel={onClose}
-        onSave={(next) => {
-          onSave?.(next);
-          onClose();
-        }}
-      />
     </Modal>
   );
 }
