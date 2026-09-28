@@ -20,7 +20,8 @@ export async function consumePublicRateLimits(
 ): Promise<RateLimitResult> {
   const ip = trustedClientIp(request);
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!ip || !secret) return 'unavailable';
+  if (!ip) return process.env.NODE_ENV === 'production' ? 'unavailable' : 'allowed';
+  if (!secret) return 'unavailable';
 
   const keyHashes = rules.map(({ scope, context }) => createHmac('sha256', secret).update(`${scope}:${context}:${ip}`).digest('hex'));
   try {

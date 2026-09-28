@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     .eq('user_id', user.id)
     .maybeSingle();
   if (!membership || !(user.id === poll.user_id || ['owner', 'admin'].includes(membership.role))) {
-    return Response.json({ error: 'Only the poll creator or a workspace owner can request AI analysis.' }, { status: 403 });
+    return Response.json({ error: 'Only the poll creator or a workspace owner/admin can request AI analysis.' }, { status: 403 });
   }
 
   const questions = (Array.isArray(poll.questions) ? poll.questions : []) as Question[];

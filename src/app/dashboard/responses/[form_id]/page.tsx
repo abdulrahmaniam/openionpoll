@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { useWorkspace } from '@/contexts/WorkspaceContext';
 import type { Form, FormResponse, Question } from '@/types/form';
 import { AlertCircle, ArrowLeft, Download, Loader2, MessageSquareText, Sparkles } from 'lucide-react';
 
@@ -16,6 +17,7 @@ export default function PollResponsesPage() {
   const { form_id: pollId } = useParams<{ form_id: string }>();
   const router = useRouter();
   const { user } = useAuth();
+  const { workspace } = useWorkspace();
   const [poll, setPoll] = useState<Form | null>(null);
   const [responses, setResponses] = useState<StoredAnswerSet[]>([]);
   const [responseCount, setResponseCount] = useState(0);
@@ -81,7 +83,7 @@ export default function PollResponsesPage() {
     const fields = ['Submitted at', ...poll.questions.map((question) => question.title)];
     const rows = responses.map((response) => [new Date(response.created_at).toISOString(), ...poll.questions.map((question) => showAnswer(response.answers[question.id]))]);
     const escape = (value: string) => {
-      const formulaLike = /^[\t\r\n ]*[=+\-@＝＋－＠]/.test(value);
+      const formulaLike = /^[\u0000-\u0020]*[=+\-@＝＋－＠]/.test(value);
       const safeValue = formulaLike ? `\t${value}` : value;
       return `"${safeValue.replaceAll('"', '""')}"`;
     };
@@ -94,7 +96,8 @@ export default function PollResponsesPage() {
   if (error || !poll) return <div className="mx-auto max-w-3xl p-8"><p role="alert" className="notice-error rounded-xl p-4">{error || 'Poll not found.'}</p><button className="button-secondary mt-4" onClick={() => router.push('/dashboard')}>Back to polls</button></div>;
 
   const freeTextQuestions = poll.questions.filter((question) => question.type === 'short_text' || question.type === 'long_text');
-  const analysisAllowed = poll.ai_analysis_enabled && freeTextQuestions.length > 0 && responses.some((response) => freeTextQuestions.some((question) => typeof response.answers[question.id] === 'string' && String(response.answers[question.id]).trim()));
+  const canRequestAnalysis = !!user && (user.id === poll.user_id || ['owner', 'admin'].includes(workspace?.role ?? ''));
+  const analysisAllowed = poll.ai_analysis_enabled && canRequestAnalysis && freeTextQuestions.length > 0 && responses.some((response) => freeTextQuestions.some((question) => typeof response.answers[question.id] === 'string' && String(response.answers[question.id]).trim()));
 
   return <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8">
     <Link href={`/dashboard/editor/${poll.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-[var(--muted)] hover:text-[var(--text)]"><ArrowLeft className="h-4 w-4" /> Back to poll</Link>
@@ -103,7 +106,7 @@ export default function PollResponsesPage() {
       <div className="flex flex-wrap gap-2"><button onClick={downloadCsv} disabled={!responses.length} className="button-secondary"><Download className="h-4 w-4" /> Export CSV</button>{analysisAllowed && <button onClick={() => void analyze()} disabled={analyzing} className="button-primary"><Sparkles className="h-4 w-4" />{analyzing ? 'Reviewing text…' : 'Analyze text with AI'}</button>}</div>
     </header>
 
-    {poll.ai_analysis_enabled && <p className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--muted)]">AI analysis is enabled for this poll. It runs only when you request it, includes typed answers only, excludes respondent identities, and is not saved.</p>}
+    {poll.ai_analysis_enabled && <p className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm text-[var(--muted)]">AI analysis is enabled for this poll. It runs only when the poll creator or a workspace owner/admin requests it. It includes typed answers only, excludes respondent identities, and is not saved.</p>}
     {analysisError && <p role="alert" className="notice-error mt-4 rounded-xl p-4 text-sm">{analysisError}</p>}
     {analysis && <section aria-labelledby="analysis-title" className="mt-5 space-y-5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 sm:p-7"><div><p className="eyebrow">AI assisted, based on text responses</p><h2 id="analysis-title" className="mt-1 text-xl font-semibold text-[var(--text)]">What people are saying</h2><p className="mt-3 leading-7 text-[var(--text)]">{analysis.summary}</p><p className="mt-3 text-xs text-[var(--muted)]">Reviewed {analysisScope?.answers ?? 0} text answers from up to {analysisScope?.responses ?? 0} recent responses.</p></div>{analysis.themes?.length > 0 && <div><h3 className="font-semibold text-[var(--text)]">Themes</h3><ul className="mt-3 grid gap-3 sm:grid-cols-2">{analysis.themes.map((theme, index) => <li key={`${theme.label}-${index}`} className="rounded-xl bg-[var(--surface-subtle)] p-4"><p className="font-medium text-[var(--text)]">{theme.label}</p><p className="mt-1 text-sm text-[var(--muted)]">{theme.description}</p></li>)}</ul></div>}{analysis.patterns?.length > 0 && <div><h3 className="font-semibold text-[var(--text)]">Patterns to consider</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--muted)]">{analysis.patterns.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}{analysis.suggested_actions?.length > 0 && <div><h3 className="font-semibold text-[var(--text)]">Possible next steps</h3><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[var(--muted)]">{analysis.suggested_actions.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}<p className="text-xs text-[var(--muted)]">{analysis.limitations} Treat this as a starting point and review the responses directly.</p></section>}
 

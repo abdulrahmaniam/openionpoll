@@ -14,7 +14,9 @@ export default async function OpenGraphImage() {
     <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '64px', backgroundColor: '#111713', color: '#f6f8f6', fontFamily: 'Arial, sans-serif' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', width: '650px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '54px' }}>
-          <img src={markData} width="56" height="56" />
+          {/* ImageResponse needs a native embedded image to reuse the exact public brand mark. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={markData} width={56} height={56} alt="" style={{ width: 56, height: 56 }} />
           <span style={{ fontSize: '32px', fontWeight: 700, letterSpacing: '-1px' }}>OpinionPoll</span>
         </div>
         <div style={{ color: '#9ed9b4', fontSize: '21px', fontWeight: 700, letterSpacing: '3px', textTransform: 'uppercase' }}>Free opinion polls for organizations</div>
@@ -30,10 +32,10 @@ export default async function OpenGraphImage() {
           ['Refresh reporting', '19%', '#b4d6bd'],
         ].map(([label, value, fill]) => <div key={label} style={{ display: 'flex', flexDirection: 'column', marginTop: '25px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}><span>{label}</span><span>{value}</span></div>
-          <div style={{ height: '8px', marginTop: '8px', borderRadius: '8px', backgroundColor: '#e2e9e1' }}><div style={{ width: value, height: '8px', borderRadius: '8px', backgroundColor: fill }} /></div>
+          <div style={{ display: 'flex', height: '8px', marginTop: '8px', borderRadius: '8px', backgroundColor: '#e2e9e1' }}><div style={{ display: 'flex', width: value, height: '8px', borderRadius: '8px', backgroundColor: fill }} /></div>
         </div>)}
       </div>
-      <div style={{ position: 'absolute', right: '64px', bottom: '28px', color: '#aab8ac', fontSize: '16px' }}>opinionpoll.pk</div>
+      <div style={{ display: 'flex', position: 'absolute', right: '64px', bottom: '28px', color: '#aab8ac', fontSize: '16px' }}>opinionpoll.pk</div>
     </div>,
     { ...size },
   );

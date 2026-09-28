@@ -52,7 +52,7 @@ export default function SettingsModal({ open, onClose, settings, onSave, readOnl
         </label>
 
         <section className="rounded-lg border border-[var(--line)] p-3.5">
-          <div className="mb-3 flex items-start gap-3"><Brain aria-hidden className="mt-0.5 h-5 w-5 text-[var(--brand)]" /><div><h3 className="text-sm font-semibold">AI response analysis</h3><p className="mt-1 text-xs leading-5 text-muted">Off by default. Analysis only runs when an authorized workspace owner requests it.</p></div></div>
+          <div className="mb-3 flex items-start gap-3"><Brain aria-hidden className="mt-0.5 h-5 w-5 text-[var(--brand)]" /><div><h3 className="text-sm font-semibold">AI response analysis</h3><p className="mt-1 text-xs leading-5 text-muted">Off by default. Analysis only runs when the poll creator or a workspace owner/admin requests it.</p></div></div>
           <label className="flex cursor-pointer items-start gap-3 rounded-md bg-[var(--surface-subtle)] p-3">
             <input type="checkbox" checked={draft.ai_analysis_enabled} disabled={readOnly || !canManageAi} onChange={(event) => set('ai_analysis_enabled', event.target.checked)} className="mt-1 h-4 w-4 accent-[var(--brand)]" />
             <span><span className="block text-sm font-medium">Allow AI analysis for this poll</span><span className="mt-1 block text-xs leading-5 text-muted">Only the typed answer text is sent when an authorized owner requests a review. Respondent identities and choice answers are excluded. Results are not saved. Participants will see a notice when this is enabled.{!canManageAi && <span className="mt-1 block">Only the poll creator or a workspace owner/admin can change this setting.</span>}</span></span>

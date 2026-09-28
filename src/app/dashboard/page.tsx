@@ -146,7 +146,7 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-4 border-b border-[var(--line)] p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div>
             <h2 id="poll-list-title" className="text-base font-semibold">Workspace polls</h2>
-            <p className="mt-1 text-sm text-muted">{workspace?.name ?? 'Current workspace'}{totalPolls > polls.length ? ` · Showing ${polls.length} of ${totalPolls} polls` : ''}</p>
+            <p className="mt-1 text-sm text-muted">{workspace?.name ?? 'Current workspace'}{totalPolls > polls.length ? ` · Showing ${polls.length} of ${totalPolls} polls; search and filters cover loaded polls` : ''}</p>
           </div>
           <label className="relative block w-full sm:max-w-xs">
             <span className="sr-only">Search polls</span>
