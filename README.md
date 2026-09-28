@@ -33,9 +33,9 @@ Configure the Supabase OAuth redirect allowlist for every domain used to sign in
 
 ## Scripts
 
-- `npm run dev` — local Next.js development server
-- `npm run lint` — ESLint checks
-- `npm run build` — production build
+- `npm run dev` - local Next.js development server
+- `npm run lint` - ESLint checks
+- `npm run build` - production build
 
 ## Known launch work
 

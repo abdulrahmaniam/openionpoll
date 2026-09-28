@@ -18,9 +18,9 @@ This is a source and build audit of the repository. It does not verify the live 
 
 ## Verification completed
 
-- `npm run lint` — passed.
-- `npm run build` — passed; static marketing routes and the share-image route prerender successfully.
-- `npm audit --audit-level=moderate` — 0 reported vulnerabilities.
+- `npm run lint` - passed.
+- `npm run build` - passed; static marketing routes and the share-image route prerender successfully.
+- `npm audit --audit-level=moderate` - 0 reported vulnerabilities.
 - Source scan found no common provider-token patterns and no tracked environment-secret files.
 - No automated or browser tests were run in this pass. Database migrations were not applied.
 

@@ -3,7 +3,7 @@ import { ArrowDownRight, ArrowRight, Check, CircleHelp, LockKeyhole, MessageSqua
 import { MarketingShell } from '@/components/MarketingShell';
 import { marketingMetadata } from '@/lib/marketing-metadata';
 
-export const metadata = marketingMetadata('/', 'OpinionPoll — Make better decisions together', 'Free opinion polls for teams, companies, and organizations. Ask clearly, collect perspectives, and learn from the results.');
+export const metadata = marketingMetadata('/', 'OpinionPoll - Make better decisions together', 'Free opinion polls for teams, companies, and organizations. Ask clearly, collect perspectives, and learn from the results.');
 
 export default function HomePage() {
   return <MarketingShell>

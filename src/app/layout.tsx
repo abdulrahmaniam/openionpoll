@@ -11,7 +11,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://opinionpoll.pk'),
-  title: 'OpinionPoll — Make better decisions together',
+  title: 'OpinionPoll - Make better decisions together',
   description: 'Free opinion polls for teams, companies, and organizations. Ask clearly, collect perspectives, and learn from the results.',
   applicationName: 'OpinionPoll',
   keywords: ['opinion polls', 'organizational surveys', 'team feedback', 'community insights', 'OpinionPoll'],
@@ -22,15 +22,15 @@ export const metadata: Metadata = {
     apple: '/brand/opinionpoll-mark.png',
   },
   openGraph: {
-    title: 'OpinionPoll — Make better decisions together',
+    title: 'OpinionPoll - Make better decisions together',
     description: 'Free opinion polls for teams, companies, and organizations.',
     url: 'https://opinionpoll.pk',
     siteName: 'OpinionPoll',
     locale: 'en_US',
     type: 'website',
-    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'OpinionPoll — free opinion polls for teams and organizations' }],
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'OpinionPoll - free opinion polls for teams and organizations' }],
   },
-  twitter: { card: 'summary_large_image', title: 'OpinionPoll — Make better decisions together', description: 'Free opinion polls for teams, companies, and organizations.', images: ['/opengraph-image'] },
+  twitter: { card: 'summary_large_image', title: 'OpinionPoll - Make better decisions together', description: 'Free opinion polls for teams, companies, and organizations.', images: ['/opengraph-image'] },
 };
 
 export const viewport: Viewport = {
